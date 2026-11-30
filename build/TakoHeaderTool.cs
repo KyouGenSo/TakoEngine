@@ -552,11 +552,11 @@ public class TakoHeaderTool : Task
         prop.TypeText = NormalizeSpaces(code.Substring(tokens[declStart].Start, tokens[nameIndex - 1].End - tokens[declStart].Start));
         if (prop.Specifiers.Any(s => s.Key == "Asset") && ElementType(prop.TypeText) != "std::string")
         {
-            Error(path, line, "Asset は std::string（か、その std::vector）にだけ付けられる");
+            Error(path, line, "Asset は std::string（か、その std::vector / std::optional）にだけ付けられる");
         }
         if (prop.Specifiers.Any(s => s.Key == "ActorWith") && ElementType(prop.TypeText) != "ActorRef" && ElementType(prop.TypeText) != "Tako::ActorRef")
         {
-            Error(path, line, "ActorWith は ActorRef（か、その std::vector）にだけ付けられる");
+            Error(path, line, "ActorWith は ActorRef（か、その std::vector / std::optional）にだけ付けられる");
         }
         return prop;
     }
@@ -721,14 +721,16 @@ public class TakoHeaderTool : Task
         return c.Owner != null ? NestedName(c.Owner) + "::" + c.Name : c.Name;
     }
 
-    // std::vector<X> なら X、それ以外はそのまま
+    // std::vector<X> / std::optional<X> なら X（重なっていれば中まで）、それ以外はそのまま
     private static string ElementType(string typeText)
     {
-        const string vectorPrefix = "std::vector";
-        if (!typeText.StartsWith(vectorPrefix, StringComparison.Ordinal)) return typeText;
-        string rest = typeText.Substring(vectorPrefix.Length).Trim();
-        if (!rest.StartsWith("<") || !rest.EndsWith(">")) return typeText;
-        return rest.Substring(1, rest.Length - 2).Trim();
+        foreach (string prefix in new[] { "std::vector", "std::optional" })
+        {
+            if (!typeText.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            string rest = typeText.Substring(prefix.Length).Trim();
+            if (rest.StartsWith("<") && rest.EndsWith(">")) return ElementType(rest.Substring(1, rest.Length - 2).Trim());
+        }
+        return typeText;
     }
 
     private void GenerateProperty(StringBuilder sb, ClassDecl c, PropertyDecl p)

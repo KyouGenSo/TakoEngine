@@ -20,6 +20,12 @@ namespace Tako {
     void EndStruct() override;
     bool BeginArray(const char* key, const PropertyMeta& meta, size_t& count) override;
     void EndArray() override;
+
+    /// <summary>
+    /// 値のある std::optional だけ、中の値を書く（無ければキーを書かない）
+    /// </summary>
+    bool BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue) override;
+    void EndOptional() override;
     void Visit(const char* key, bool& value, const PropertyMeta& meta) override;
     void Visit(const char* key, int32_t& value, const PropertyMeta& meta) override;
     void Visit(const char* key, uint32_t& value, const PropertyMeta& meta) override;
@@ -43,7 +49,7 @@ namespace Tako {
   };
 
   /// <summary>
-  /// JSON のキーから TPROPERTY へ読む。キーが無いか型が合わなければ今の値のまま
+  /// JSON のキーから TPROPERTY へ読む。キーが無いか型が合わなければ今の値のまま（std::optional だけは、キーが無ければ値なしにする）
   /// </summary>
   class TAKO_API JsonReadVisitor final : public PropertyVisitor {
   public: //メンバー関数
@@ -54,6 +60,12 @@ namespace Tako {
     void EndStruct() override;
     bool BeginArray(const char* key, const PropertyMeta& meta, size_t& count) override;
     void EndArray() override;
+
+    /// <summary>
+    /// キーがあれば値あり、無ければ（null でも）値なしにする。Transient は今の状態のまま
+    /// </summary>
+    bool BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue) override;
+    void EndOptional() override;
     void Visit(const char* key, bool& value, const PropertyMeta& meta) override;
     void Visit(const char* key, int32_t& value, const PropertyMeta& meta) override;
     void Visit(const char* key, uint32_t& value, const PropertyMeta& meta) override;

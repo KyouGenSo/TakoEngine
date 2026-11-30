@@ -262,6 +262,9 @@ class ScoreCounter : public Tako::Script {
 | `TENUM()` を付けた enum | 列挙子の名前から選ぶ |
 | `TSTRUCT()` を付けた構造体 | 中の `TPROPERTY` をまとめて出す |
 | 上の型の `std::vector` | 要素を並べた一覧 |
+| 上の型の `std::optional` | 行の左端にチェックが付いた欄。チェックを入れた間だけ値を持ち、保存される |
+
+`std::optional` は、チェックを外すと値なし（`std::nullopt`）になり、ファイルには書かれません。読み込むときは、ファイルに無ければ値なしになります（初期値を書いていても、値なしになります）。チェックを入れた直後の値は、0 や空です。`std::vector` の要素にはできません（`std::optional<std::vector<型>>` は使えます）。
 
 この表に無い型（`double`・`uint64_t`・ポインタ・生の配列など）には付けられません。
 
@@ -304,6 +307,8 @@ class ScoreCounter : public Tako::Script {
     bool usesTimer_ = false;
     TPROPERTY(Edit, ShowIf = usesTimer_, Tooltip = "Uses Timer がオンのときだけ出る")
     float timerSeconds_ = 3.0f;
+    TPROPERTY(Edit, ClampMin = 0, Tooltip = "チェックを入れると、速さをこの値までに抑える")
+    std::optional<float> maxSpeed_;
     TPROPERTY(Visible)
     int32_t killCount_ = 0;
 ```

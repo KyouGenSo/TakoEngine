@@ -15,8 +15,9 @@ namespace Tako {
 //   TSTRUCT()            : 値として持つ構造体の直前。継承できない。TCLASS / TSTRUCT の中にも書ける
 //   TENUM()              : enum の直前。Inspector と保存で列挙子の名前を使う
 //   TPROPERTY(指定子...) : メンバー変数の直前の行
-//     型は bool / int32_t / uint32_t / float / Vector2〜4 / Color / std::string / Transform / TENUM / TSTRUCT と、それらの std::vector
+//     型は bool / int32_t / uint32_t / float / Vector2〜4 / Color / std::string / Transform / TENUM / TSTRUCT と、それらの std::vector / std::optional
 //     （vector の要素は配列の指定子をそのまま使う）
+//     （optional は Inspector の行の左端にチェックが出て、値がある間だけ保存する。読み込みでキーが無ければ値なしになる。vector の要素にはできない）
 //     Edit / Visible      : Inspector で編集できる / 読み取り専用で出す（どちらも無ければ保存だけ）
 //     Transient           : 保存しない
 //     Category = "..."    : Inspector で同じ見出しにまとめる

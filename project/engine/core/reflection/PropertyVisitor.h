@@ -89,6 +89,12 @@ namespace Tako {
   template<class T, class Allocator>
   struct IsStdVector<std::vector<T, Allocator>> : std::true_type {};
 
+  template<class T>
+  struct IsStdOptional : std::false_type {};
+
+  template<class T>
+  struct IsStdOptional<std::optional<T>> : std::true_type {};
+
   /// <summary>
   /// 生成された Reflect を持つ型（TSTRUCT）
   /// </summary>
@@ -103,7 +109,7 @@ namespace Tako {
     virtual ~PropertyVisitor() = default;
 
     /// <summary>
-    /// 生成された Reflect が呼ぶ入口。enum は int64_t、Color は Vector4 にして渡し、TSTRUCT と std::vector は中へ降りる
+    /// 生成された Reflect が呼ぶ入口。enum は int64_t、Color は Vector4 にして渡し、TSTRUCT・std::vector・std::optional は中へ降りる
     /// </summary>
     /// <param name="key">保存キー。nullptr なら配列の要素</param>
     template<class T>
@@ -115,6 +121,8 @@ namespace Tako {
         value = static_cast<T>(raw);
       } else if constexpr (IsStdVector<T>::value) {
         VisitVector(key, value, meta);
+      } else if constexpr (IsStdOptional<T>::value) {
+        VisitOptional(key, value, meta);
       } else if constexpr (ReflectedStruct<T>) {
         if (BeginStruct(key, meta)) {
           if constexpr (std::is_same_v<T, Gradient>) {
@@ -154,6 +162,13 @@ namespace Tako {
     virtual bool BeginArray(const char* key, const PropertyMeta& meta, size_t& count) = 0;
     virtual void EndArray() = 0;
 
+    /// <summary>
+    /// std::optional の中へ入る。hasValue を書き換えると、値のある・なしがその状態になる（ある側へ変えたら T{} で作る）
+    /// </summary>
+    /// <returns>false なら値を渡さない（EndOptional も呼ばない）</returns>
+    virtual bool BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue) = 0;
+    virtual void EndOptional() = 0;
+
     virtual void Visit(const char* key, bool& value, const PropertyMeta& meta) = 0;
     virtual void Visit(const char* key, int32_t& value, const PropertyMeta& meta) = 0;
     virtual void Visit(const char* key, uint32_t& value, const PropertyMeta& meta) = 0;
@@ -171,6 +186,7 @@ namespace Tako {
     void VisitVector(const char* key, std::vector<T>& values, const PropertyMeta& meta)
     {
       static_assert(!std::is_same_v<T, bool>, "std::vector<bool> は要素の参照を取れないので TPROPERTY にできない");
+      static_assert(!IsStdOptional<T>::value, "std::vector<std::optional<T>> は値の無い要素を保存できないので TPROPERTY にできない");
       size_t     count  = values.size();
       const bool isOpen = BeginArray(key, meta, count);
       // 増えた分は最後の要素の写しにする（Unity の + と同じ）
@@ -185,6 +201,23 @@ namespace Tako {
         (*this)(nullptr, element, meta);
       }
       EndArray();
+    }
+
+    template<class T>
+    void VisitOptional(const char* key, std::optional<T>& value, const PropertyMeta& meta)
+    {
+      bool       hasValue = value.has_value();
+      const bool isOpen   = BeginOptional(key, meta, hasValue);
+      if (hasValue && !value) {
+        value.emplace();
+      } else if (!hasValue) {
+        value.reset();
+      }
+      if (!isOpen) { return; }
+      // 値が無い間、Inspector は既定値の欄を無効にして出す
+      T empty{};
+      (*this)(key, value ? *value : empty, meta);
+      EndOptional();
     }
   };
 

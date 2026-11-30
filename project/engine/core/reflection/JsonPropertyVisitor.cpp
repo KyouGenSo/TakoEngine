@@ -80,6 +80,13 @@ namespace Tako {
     stack_.pop_back();
   }
 
+  bool JsonWriteVisitor::BeginOptional([[maybe_unused]] const char* key, [[maybe_unused]] const PropertyMeta& meta, bool& hasValue)
+  {
+    return hasValue;
+  }
+
+  void JsonWriteVisitor::EndOptional() {}
+
   void JsonWriteVisitor::Visit(const char* key, bool& value, const PropertyMeta& meta)
   {
     if (IsSaved(meta)) { Slot(key) = value; }
@@ -188,6 +195,16 @@ namespace Tako {
   {
     stack_.pop_back();
   }
+
+  bool JsonReadVisitor::BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue)
+  {
+    if (!IsSaved(meta)) { return false; }
+    const nlohmann::json* j = Find(key, meta);
+    hasValue = j && !j->is_null();
+    return hasValue;
+  }
+
+  void JsonReadVisitor::EndOptional() {}
 
   void JsonReadVisitor::Visit(const char* key, bool& value, const PropertyMeta& meta)
   {

@@ -35,6 +35,12 @@ namespace Tako {
     bool BeginArray(const char* key, const PropertyMeta& meta, size_t& count) override;
     void EndArray() override;
 
+    /// <summary>
+    /// 行の左端に、値のある・なしのチェックを出す。続く欄は同じ行に描かれ、値が無い間は無効になる
+    /// </summary>
+    bool BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue) override;
+    void EndOptional() override;
+
     void Visit(const char* key, bool& value, const PropertyMeta& meta) override;
     void Visit(const char* key, int32_t& value, const PropertyMeta& meta) override;
     void Visit(const char* key, uint32_t& value, const PropertyMeta& meta) override;

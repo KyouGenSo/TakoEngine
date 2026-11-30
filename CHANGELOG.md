@@ -31,6 +31,8 @@
 - Engine Settings > Physics（と Collision Debug の窓）に、Collider Debug Draw の選択肢を追加。色分け（`Debug Color`。`Sleep` なら、寝ている Rigidbody が赤で出る）と、速度・重心・ボディを囲む箱の線を足せる
 - Collider・Rigidbody・Joint の Inspector に、今の設定で使う欄だけが出る（Shape が Box なら Size、Body Type が Kinematic なら Mass などは出ない、など）。隠れた欄の値は残る
 - TPROPERTY に `ShowIf = 式` を追加。式が `false` の間、その欄を Inspector に出さない（例：`TPROPERTY(Edit, ShowIf = usesTimer_)`）
+- TPROPERTY に `std::optional<型>` を使えるようにした。Inspector の行の左端にチェックが出て、チェックを入れた項目だけが保存される（外した項目は、読み込むと値なしになる）
+- Inspector で、`ClampMin` も `ClampMax` も無い TPROPERTY の数値の欄が、値を入れると 0 になっていたのを直した
 - エディタの Console に Collapse のボタンを追加（既定はオフ）。オンの間は、種類と文字が同じログが 1 行にまとまり、行の右に出た回数が出る（時刻は最後に出た時の物）
 
 ### 直しが要る変更（ゲーム側）

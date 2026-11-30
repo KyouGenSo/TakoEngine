@@ -26,6 +26,9 @@ namespace Tako {
 
     constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
 
+    // AlwaysClamp は使わない（ClampZeroRange を含むので、範囲なしの 0, 0 でも値が 0 に固定される）
+    constexpr ImGuiSliderFlags kClampFlags = ImGuiSliderFlags_ClampOnInput;
+
     float SpeedOr(const PropertyMeta& meta, float fallback)
     {
       return meta.speed > 0.0f ? meta.speed : fallback;
@@ -50,7 +53,7 @@ namespace Tako {
       float lo = 0.0f;
       float hi = 0.0f;
       GetRange(meta, lo, hi);
-      return UI::DragScalarN(label, ImGuiDataType_Float, v, count, SpeedOr(meta, 0.1f), &lo, &hi, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+      return UI::DragScalarN(label, ImGuiDataType_Float, v, count, SpeedOr(meta, 0.1f), &lo, &hi, "%.3f", kClampFlags);
     }
 
     /// <summary>
@@ -187,6 +190,24 @@ namespace Tako {
     LeaveNested();
   }
 
+  bool ImGuiPropertyVisitor::BeginOptional(const char* key, const PropertyMeta& meta, bool& hasValue)
+  {
+    if (!Begin(key, meta)) { return false; }
+    if (ImGui::Checkbox("##HasValue", &hasValue)) { changed_ = true; }
+    ImGui::SetItemTooltip("Checked: has a value (saved). Unchecked: no value");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!hasValue);
+    return true;
+  }
+
+  void ImGuiPropertyVisitor::EndOptional()
+  {
+    // 値なしの無効化、Begin の読み取り専用の無効化、Begin の ID の順に戻す
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::PopID();
+  }
+
   void ImGuiPropertyVisitor::End(const PropertyMeta& meta, bool changed)
   {
     if (meta.tooltip[0] != '\0') {
@@ -209,7 +230,7 @@ namespace Tako {
     int32_t lo = 0;
     int32_t hi = 0;
     GetRange(meta, lo, hi);
-    End(meta, UI::DragScalar(label_, ImGuiDataType_S32, &value, SpeedOr(meta, 1.0f), &lo, &hi, nullptr, ImGuiSliderFlags_AlwaysClamp));
+    End(meta, UI::DragScalar(label_, ImGuiDataType_S32, &value, SpeedOr(meta, 1.0f), &lo, &hi, nullptr, kClampFlags));
   }
 
   void ImGuiPropertyVisitor::Visit(const char* key, uint32_t& value, const PropertyMeta& meta)
@@ -218,7 +239,7 @@ namespace Tako {
     uint32_t lo = 0;
     uint32_t hi = 0;
     GetRange(meta, lo, hi);
-    End(meta, UI::DragScalar(label_, ImGuiDataType_U32, &value, SpeedOr(meta, 1.0f), &lo, &hi, nullptr, ImGuiSliderFlags_AlwaysClamp));
+    End(meta, UI::DragScalar(label_, ImGuiDataType_U32, &value, SpeedOr(meta, 1.0f), &lo, &hi, nullptr, kClampFlags));
   }
 
   void ImGuiPropertyVisitor::Visit(const char* key, float& value, const PropertyMeta& meta)

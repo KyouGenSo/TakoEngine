@@ -61,6 +61,8 @@ namespace Tako {
     source.target_  = { 12 };
     source.tint_    = { 0.25f, 0.5f, 0.75f, 1.0f };
     source.gradient_.keys = { { 0.0f, Color::kRed }, { 1.0f, Color::kBlue } };
+    source.optionalValue_.reset();
+    source.optionalMode_ = Mode::Third;
 
     const nlohmann::json json = WriteProperties(source);
     assert(json["value"] == 4.5f);
@@ -76,6 +78,9 @@ namespace Tako {
     // Color は Vector4 と同じ 4 つの数の配列
     assert(json["tint"] == nlohmann::json::array({ 0.25f, 0.5f, 0.75f, 1.0f }));
     assert(json["gradient"]["keys"].size() == 2 && json["gradient"]["keys"][1]["color"] == nlohmann::json::array({ 0.0f, 0.0f, 1.0f, 1.0f }));
+    // 値の無い std::optional はキーを書かない。値があれば中の型と同じ形（enum は名前）
+    assert(!json.contains("optionalValue"));
+    assert(json["optionalMode"] == "Third");
 
     ReflectionSelfTestObject loaded;
     ReadProperties(loaded, json);
@@ -96,6 +101,9 @@ namespace Tako {
     assert(loaded.target_.id == 12);
     assert(loaded.tint_ == source.tint_);
     assert(loaded.gradient_.keys.size() == 2 && loaded.gradient_.keys[1].time == 1.0f && loaded.gradient_.keys[1].color == Color::kBlue);
+    // std::optional は、初期値が入っていても、キーが無ければ値なしになる
+    assert(!loaded.optionalValue_);
+    assert(loaded.optionalMode_ == Mode::Third);
 
     // キーが無ければ既定値のまま。enum は数値でも読める
     ReflectionSelfTestObject partial;

@@ -6,13 +6,14 @@
 #include "Vector3.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace Tako {
 
   /// <summary>
-  /// RunReflectionSelfTest が使う型。TakoHeaderTool が読みにくい書き方（{} 初期化、文字列の中の =、入れ子の enum / TSTRUCT、vector）を含める
+  /// RunReflectionSelfTest が使う型。TakoHeaderTool が読みにくい書き方（{} 初期化、文字列の中の =、入れ子の enum / TSTRUCT、vector、optional）を含める
   /// </summary>
   TCLASS()
   class TAKO_API ReflectionSelfTestObject : public TObject {
@@ -67,6 +68,10 @@ namespace Tako {
     Gradient gradient_;
     TPROPERTY(Edit, ShowIf = mode_ == Mode::Third)
     float shownForThird_ = 0.0f;
+    TPROPERTY(Edit)
+    std::optional<float> optionalValue_ = 1.0f;
+    TPROPERTY(Edit)
+    std::optional<Mode> optionalMode_;
   };
 
 #ifdef _DEBUG
