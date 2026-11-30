@@ -203,11 +203,14 @@ private: //非公開関数
   //--- 描画系 ---
   void DrawNodes();
   /// <summary>
-  /// 単一ノードの描画 (ピン・タイトル・実行中ハイライト含む)
+  /// 単一ノードの描画 (ピン・タイトル・実行中ハイライト含む)。linkDragPin は引いている線の始点のピン（引いていなければ nullptr）
   /// </summary>
-  void DrawNode(const EditorNode& node);
+  void DrawNode(const EditorNode& node, const EditorPin* linkDragPin);
   void DrawLinks();
-  void DrawPin(const EditorPin& pin);
+  /// <summary>
+  /// ピンを宣言する。rectMin〜rectMax が線をつかめる範囲、linkAnchor が線の付く点
+  /// </summary>
+  void DrawPin(const EditorPin& pin, const ImVec2& rectMin, const ImVec2& rectMax, const ImVec2& linkAnchor);
   /// <summary>
   /// ノード作成 UI を含むツールバー描画
   /// </summary>
@@ -223,7 +226,7 @@ private: //非公開関数
 
   //--- インタラクション処理 ---
   /// <summary>
-  /// リンク作成イベント処理 (循環参照チェック含む)
+  /// リンク作成イベント処理 (循環参照チェック含む)。線を空白で離したときは作成メニューを開く
   /// </summary>
   void HandleLinkCreation();
   /// <summary>
@@ -233,9 +236,9 @@ private: //非公開関数
 
   //--- ノード操作 ---
   /// <summary>
-  /// ノード生成 (自動 ID 割り当て)
+  /// ノード生成 (自動 ID 割り当て)。作ったノードの ID を返す（失敗は -1）
   /// </summary>
-  void CreateNode(const std::string& nodeType, const ImVec2& position);
+  int CreateNode(const std::string& nodeType, const ImVec2& position);
   /// <summary>
   /// 指定 ID でノード生成 (JSON ロード復元用)
   /// </summary>
@@ -244,6 +247,10 @@ private: //非公開関数
   /// リンク作成ヘルパー
   /// </summary>
   bool CreateLink(int sourceNodeId, int targetNodeId);
+  /// <summary>
+  /// 子の親を付け替える。子にすでに親があれば、その線を消す（親は 1 つ）
+  /// </summary>
+  bool SetParent(int childNodeId, int parentNodeId);
 
   //--- 検索ヘルパー ---
   EditorNode* FindNodeById(int nodeId);
@@ -351,6 +358,10 @@ private: //メンバー変数
   int   highlightedNodeId_        = -1;    ///< ハイライト中のノード ID (-1 ならハイライトなし)
   float highlightStartTime_       = 0.0f;
   int   selectedNodeId_           = -1;    ///< 現在選択中のノード ID (インスペクター連動)
+
+  int  linkDragPinId_       = 0;      ///< 最後にホバーしたピン。線を引いている間は、引き始めのピンになる
+  bool isDraggingLink_      = false;  ///< 線を引いている間 true
+  int  createMenuLinkPinId_ = 0;      ///< 作成メニューで作ったノードとつなぐピン。線を空白で離して開いたときだけ入る（0 = つながない）
 
   std::unordered_map<BTNode*, int>  runtimeNodeToEditorId_;  ///< ランタイムノードからエディタ ID への逆引きマップ
   std::unordered_map<int, uint64_t> parameterHashes_;        ///< ノード ID → パラメータのハッシュ（HashTree 用）

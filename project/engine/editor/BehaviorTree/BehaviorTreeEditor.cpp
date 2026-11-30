@@ -433,17 +433,18 @@ void BehaviorTreeEditor::DrawToolbar() {
 }
 
 void BehaviorTreeEditor::DrawNodes() {
+  const EditorPin* linkDragPin = isDraggingLink_ ? FindPinById(linkDragPinId_) : nullptr;
   for (auto& node : nodes_) {
     // 位置の適用待ちのノードは ed にまだ正しい位置が無いので読まない
     const bool isPositionPending = std::ranges::any_of(pendingNodePositions_, [&node](const auto& pending) { return pending.first == node.id; });
     if (!isPositionPending) {
       node.position = ed::GetNodePosition(node.id);  // ドラッグ最新位置を同期
     }
-    DrawNode(node);
+    DrawNode(node, linkDragPin);
   }
 }
 
-void BehaviorTreeEditor::DrawNode(const EditorNode& node) {
+void BehaviorTreeEditor::DrawNode(const EditorNode& node, const EditorPin* linkDragPin) {
   // ノードの基本色 (少し暗めに)
   ImVec4 nodeColor = ImVec4(
     node.color.x * 0.7f,
@@ -493,35 +494,22 @@ void BehaviorTreeEditor::DrawNode(const EditorNode& node) {
   const float nodeWidth = 200.0f;
   const float barHeight = 24.0f;
 
-  // 入力ピンバー (上部)
-  if (!node.inputPinIds.empty()) {
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    ImVec2 barMin = ImGui::GetCursorScreenPos();
-    ImVec2 barMax = ImVec2(barMin.x + nodeWidth, barMin.y + barHeight);
-    drawList->AddRectFilled(barMin, barMax, IM_COL32(30, 30, 30, 255), 3.0f);
-  // ノードの順番番号表示
+  const EditorPin* inputPin = node.inputPinIds.empty() ? nullptr : FindPinById(node.inputPinIds[0]);
+  const EditorPin* outputPin = node.outputPinIds.empty() ? nullptr : FindPinById(node.outputPinIds[0]);
+  ImVec2 inputBarMin;
+  ImVec2 outputBarMin;
+
+  // 入力ピンの帯 (上部)。帯の塗りは ed::EndNode の後で描く
+  if (inputPin) {
+    inputBarMin = ImGui::GetCursorScreenPos();
+    // ノードの順番番号表示
     int childOrder = GetChildOrder(node.id);
     if (childOrder > 0) {
       std::string orderText = std::to_string(childOrder);
-      drawList->AddText(ImVec2(barMin.x + 6.0f, barMin.y + 4.0f),
+      ImGui::GetWindowDrawList()->AddText(ImVec2(inputBarMin.x + 6.0f, inputBarMin.y + 4.0f),
         IM_COL32(255, 220, 80, 255), orderText.c_str());
     }
-
     ImGui::Dummy(ImVec2(nodeWidth, barHeight));
-
-    ImVec2 savedPos = ImGui::GetCursorPos();
-    ImGui::SetCursorPos(ImVec2(savedPos.x, savedPos.y - barHeight + 4));
-
-    for (int pinId : node.inputPinIds) {
-      const EditorPin* pin = FindPinById(pinId);
-      if (pin) {
-        float textWidth = ImGui::CalcTextSize("Input").x;
-        ImGui::Dummy(ImVec2((nodeWidth - textWidth) * 0.5f, 0));
-        ImGui::SameLine(0, 0);
-        DrawPin(*pin);
-      }
-    }
-    ImGui::SetCursorPos(savedPos);
   }
 
   // ノード本体 (中央)
@@ -545,83 +533,70 @@ void BehaviorTreeEditor::DrawNode(const EditorNode& node) {
 
   ImGui::Spacing();
 
-  // 出力ピンバー (下部)
-  if (!node.outputPinIds.empty()) {
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    ImVec2 barMin = ImGui::GetCursorScreenPos();
-    ImVec2 barMax = ImVec2(barMin.x + nodeWidth, barMin.y + barHeight);
-    drawList->AddRectFilled(barMin, barMax, IM_COL32(30, 30, 30, 255), 3.0f);
-
+  // 出力ピンの帯 (下部)
+  if (outputPin) {
+    outputBarMin = ImGui::GetCursorScreenPos();
     ImGui::Dummy(ImVec2(nodeWidth, barHeight));
+  }
 
-    ImVec2 savedPos = ImGui::GetCursorPos();
-    ImGui::SetCursorPos(ImVec2(savedPos.x, savedPos.y - barHeight + 4));
+  struct PinBar {
+    const EditorPin* pin;
+    ImVec2 barMin;
+  };
+  PinBar pinBars[] = { { inputPin, inputBarMin }, { outputPin, outputBarMin } };
 
-    int pinCount = static_cast<int>(node.outputPinIds.size());
-
-    if (pinCount == 1 && !node.outputPinIds.empty()) {
-      const EditorPin* pin = FindPinById(node.outputPinIds[0]);
-      if (pin) {
-        float textWidth = ImGui::CalcTextSize("Output").x;
-        ImGui::Dummy(ImVec2((nodeWidth - textWidth) * 0.5f, 0));
-        ImGui::SameLine(0, 0);
-        DrawPin(*pin);
-      }
+  // 線を引いている間は、ほかのノードの逆の種類のピンをノード全体に広げて、ノードのどこで離してもつながるようにする。
+  // ed は後に宣言したピンから当たりを見るので、広げる側を後に宣言する
+  const bool isOtherNode = linkDragPin && linkDragPin->nodeId != node.id;
+  if (isOtherNode && !linkDragPin->isInput) {
+    std::swap(pinBars[0], pinBars[1]);
+  }
+  for (const PinBar& bar : pinBars) {
+    if (!bar.pin) {
+      continue;
     }
-    else if (pinCount > 1 && node.outputPinIds.size() >= static_cast<size_t>(pinCount)) {
-      float spacing = nodeWidth / (pinCount + 1);
-
-      for (int i = 0; i < pinCount && i < static_cast<int>(node.outputPinIds.size()); i++) {
-        const EditorPin* pin = FindPinById(node.outputPinIds[i]);
-        if (pin) {
-          float offset = spacing * (i + 1) - 20;
-          ImGui::Dummy(ImVec2(offset, 0));
-          ImGui::SameLine(0, 0);
-          DrawPin(*pin);
-          if (i < pinCount - 1) {
-            ImGui::SameLine();
-          }
-        }
-      }
+    const ImVec2 barMax(bar.barMin.x + nodeWidth, bar.barMin.y + barHeight);
+    const ImVec2 linkAnchor(bar.barMin.x + nodeWidth * 0.5f, bar.pin->isInput ? bar.barMin.y : barMax.y);
+    // 中身の無いピンがノードを下へ伸ばさないように、カーソルを帯の中へ戻してから宣言する
+    ImGui::SetCursorScreenPos(bar.barMin);
+    if (isOtherNode && linkDragPin->isInput != bar.pin->isInput) {
+      const ImVec2 nodeMin = ed::GetNodePosition(node.id);
+      const ImVec2 nodeSize = ed::GetNodeSize(node.id);
+      DrawPin(*bar.pin, nodeMin, ImVec2(nodeMin.x + nodeSize.x, nodeMin.y + nodeSize.y), linkAnchor);
     }
-
-    ImGui::SetCursorPos(savedPos);
+    else {
+      DrawPin(*bar.pin, bar.barMin, barMax, linkAnchor);
+    }
   }
 
   ImGui::PopStyleColor(2);
   ImGui::PopID();
   ed::EndNode();
 
+  // 帯は、ed がホバー中のピンを塗る層より下に描く（ノードの中で描くと、ホバーの塗りが帯に隠れる）
+  if (ImDrawList* backgroundDrawList = ed::GetNodeBackgroundDrawList(node.id)) {
+    for (const PinBar& bar : pinBars) {
+      if (bar.pin) {
+        backgroundDrawList->AddRectFilled(bar.barMin, ImVec2(bar.barMin.x + nodeWidth, bar.barMin.y + barHeight), IM_COL32(30, 30, 30, 255), ed::GetStyle().PinRounding);
+      }
+    }
+  }
+
   ed::PopStyleVar(2);
   ed::PopStyleColor(2);
 }
 
-void BehaviorTreeEditor::DrawPin(const EditorPin& pin) {
-  // ピンのカラー設定
-  ImColor pinColor = pin.isInput ? ImColor(150, 150, 200) : ImColor(150, 200, 150);
+void BehaviorTreeEditor::DrawPin(const EditorPin& pin, const ImVec2& rectMin, const ImVec2& rectMax, const ImVec2& linkAnchor) {
+  // ed がホバー中のピンの四角に塗る色。下の帯やノードが透けるように半透明にする
+  ImColor pinColor = pin.isInput ? ImColor(150, 150, 200, 110) : ImColor(150, 200, 150, 110);
   ImColor borderColor = ImColor(200, 200, 200, 200);
 
   ed::PushStyleColor(ed::StyleColor_PinRect, pinColor);
   ed::PushStyleColor(ed::StyleColor_PinRectBorder, borderColor);
 
   ed::BeginPin(pin.id, pin.isInput ? ed::PinKind::Input : ed::PinKind::Output);
-  ImGui::PushID(pin.id);
-
-  ImVec2 pinRectMin = ImGui::GetCursorScreenPos();
-  ImGui::Text("    ");
-  ImVec2 pinRectMax = ImVec2(
-    ImGui::GetItemRectMax().x,
-    ImGui::GetItemRectMax().y
-  );
-
-  ed::PinRect(pinRectMin, pinRectMax);
-
-  // 入力ピンは上端、出力ピンは下端にアイコン配置
-  ImVec2 alignment = pin.isInput ? ImVec2(0.5f, 0.0f) : ImVec2(0.5f, 1.0f);
-  ed::PinPivotAlignment(alignment);
-  ed::PinPivotSize(ImVec2(0, 0));
-
-  ImGui::PopID();
+  ed::PinRect(rectMin, rectMax);
+  ed::PinPivotRect(linkAnchor, linkAnchor);
   ed::EndPin();
 
   ed::PopStyleColor(2);
@@ -634,18 +609,25 @@ void BehaviorTreeEditor::DrawLinks() {
 }
 
 void BehaviorTreeEditor::HandleLinkCreation() {
-  if (ed::BeginCreate()) {
+  // ed は線を引いている間 GetHoveredPin で 0 を返すので、最後にホバーしたピンが引き始めのピンとして残る
+  if (const int hoveredPinId = static_cast<int>(ed::GetHoveredPin().Get()); hoveredPinId != 0) {
+    linkDragPinId_ = hoveredPinId;
+  }
+  isDraggingLink_ = ed::BeginCreate();
+
+  if (isDraggingLink_) {
     ed::PinId inputPinId, outputPinId;
+    ed::PinId droppedPinId;
 
     if (ed::QueryNewLink(&inputPinId, &outputPinId)) {
       EditorPin* inputPin = FindPinById(static_cast<int>(inputPinId.Get()));
       EditorPin* outputPin = FindPinById(static_cast<int>(outputPinId.Get()));
 
-      if (inputPin && outputPin) {
+      // 引き始めのピンの上にいる間は、受けも拒否もしない（拒否の赤い線を出さない）
+      if (inputPin && outputPin && inputPin != outputPin) {
         // 入力と出力が逆の場合は入れ替える
         if (inputPin->isInput == false && outputPin->isInput == true) {
           std::swap(inputPin, outputPin);
-          std::swap(inputPinId, outputPinId);
         }
 
         bool canCreateLink = inputPin->isInput != outputPin->isInput;
@@ -656,20 +638,23 @@ void BehaviorTreeEditor::HandleLinkCreation() {
         }
 
         if (canCreateLink && ed::AcceptNewItem()) {
-          EditorLink newLink;
-          newLink.id = nextLinkId_++;
-          newLink.startPinId = static_cast<int>(outputPinId.Get());
-          newLink.endPinId = static_cast<int>(inputPinId.Get());
-          newLink.startNodeId = outputPin->nodeId;
-          newLink.endNodeId = inputPin->nodeId;
-
-          links_.push_back(newLink);
+          // ed はリンクの作成を、ボタンを離した次のフレームに知らせる。そのフレームは入力が無く treeTracker_ の区間が比べないので、ここで積む
+          const std::string before = SnapshotTree();
+          SetParent(inputPin->nodeId, outputPin->nodeId);
+          treeTracker_.RecordExternalChange(before);
         }
         else if (!canCreateLink) {
           // リンク作成を拒否 (赤色で表示)
           ed::RejectNewItem(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), 2.0f);
         }
       }
+    }
+    // 線を空白で離したら、作成メニューを開く
+    else if (ed::QueryNewNode(&droppedPinId) && ed::AcceptNewItem()) {
+      createMenuLinkPinId_ = static_cast<int>(droppedPinId.Get());
+      ed::Suspend();
+      ImGui::OpenPopup("CreateNodeMenu");
+      ed::Resume();
     }
   }
   ed::EndCreate();
@@ -726,6 +711,7 @@ void BehaviorTreeEditor::DrawContextMenu() {
     ImGui::OpenPopup("SelectionMenu");
   }
   else if (ed::ShowBackgroundContextMenu()) {
+    createMenuLinkPinId_ = 0;
     ImGui::OpenPopup("CreateNodeMenu");
   }
 
@@ -760,7 +746,16 @@ void BehaviorTreeEditor::DrawContextMenu() {
       }
       for (const TypeInfo* type : BTNode::GetTypes(category)) {
         if (ImGui::MenuItem(DisplayNameOf(*type))) {
-          CreateNode(type->name, canvasPos);
+          const int newNodeId = CreateNode(type->name, canvasPos);
+          // 線を空白で離して開いたときは、作ったノードを引き始めのピンとつなぐ
+          if (const EditorPin* linkPin = FindPinById(createMenuLinkPinId_); linkPin && newNodeId != -1) {
+            if (linkPin->isInput) {
+              SetParent(linkPin->nodeId, newNodeId);
+            }
+            else {
+              SetParent(newNodeId, linkPin->nodeId);
+            }
+          }
         }
       }
       ImGui::EndMenu();
@@ -1240,13 +1235,14 @@ bool BehaviorTreeEditor::HasCyclicDependency(int startNodeId, int endNodeId) con
   return false;
 }
 
-void BehaviorTreeEditor::CreateNode(const std::string& nodeType, const ImVec2& position) {
+int BehaviorTreeEditor::CreateNode(const std::string& nodeType, const ImVec2& position) {
   int newId = CreateNodeWithId(nextNodeId_++, nodeType, position);
   // 新規ノードのみ次フレームの ed::Begin 内で ed::SetNodePosition を呼びたいので予約。
   // (Add Node ボタンは ed::Begin の外で押されるため、即時 SetNodePosition は効かない)
   if (newId != -1) {
     pendingNodePositions_.emplace_back(newId, position);
   }
+  return newId;
 }
 
 int BehaviorTreeEditor::CreateNodeWithId(int nodeId, const std::string& nodeType, const ImVec2& position) {
@@ -1493,6 +1489,16 @@ bool BehaviorTreeEditor::CreateLink(int sourceNodeId, int targetNodeId) {
   link.endNodeId = targetNodeId;
   links_.push_back(link);
   return true;
+}
+
+bool BehaviorTreeEditor::SetParent(int childNodeId, int parentNodeId) {
+  const EditorNode* parent = FindNodeById(parentNodeId);
+  // 親になれないノードのときは、今の親を外さない
+  if (!parent || parent->outputPinIds.empty()) {
+    return false;
+  }
+  std::erase_if(links_, [childNodeId](const EditorLink& link) { return link.endNodeId == childNodeId; });
+  return CreateLink(parentNodeId, childNodeId);
 }
 
 } // namespace Tako
