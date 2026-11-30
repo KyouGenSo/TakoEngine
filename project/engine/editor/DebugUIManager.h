@@ -4,6 +4,8 @@
 
 #include <array>
 #include <vector>
+#include <list>
+#include <map>
 #include <string>
 #include <functional>
 #include <unordered_map>
@@ -82,6 +84,7 @@ namespace Tako {
       LogType type;
       std::string message;
       std::string timestamp;
+      int count = 1;  ///< まとめた一覧で、同じ内容が出た回数
     };
 
   private: //構造体
@@ -347,6 +350,11 @@ namespace Tako {
     void PushLog(const std::string& message, LogType type);
 
     /// <summary>
+    /// 離れた同じログが 1 行にまとまるかを確かめる（生成時に 1 回。ログが 1 件も無い時点で呼ぶ）
+    /// </summary>
+    void RunLogSelfTest();
+
+    /// <summary>
     /// 現在のタイムスタンプを生成
     /// </summary>
     /// <returns>タイムスタンプ文字列</returns>
@@ -355,13 +363,18 @@ namespace Tako {
   private: //メンバー変数
 
     //コンソールログ
-    std::vector<LogEntry> consoleLogs_;
+    std::vector<LogEntry> consoleLogs_;             ///< 出た順
+    std::list<LogEntry>   collapsedLogs_;           ///< 種類と文字が同じ物を 1 件にまとめた一覧（最初に出た順）
+    std::array<int, 3>    logCounts_{};             ///< Clear してから出た数（LogType で添字）
     int                   maxConsoleLogs_ = 1000;
+    bool                  isCollapsed_    = false;  ///< 同じ内容のログを 1 行にまとめて表示する
     bool                  showInfo_       = true;
     bool                  showWarning_    = true;
     bool                  showError_      = true;
     bool                  autoScroll_     = true;
     ImGuiTextFilter       consoleFilter_;
+
+    std::map<std::pair<LogType, std::string>, std::list<LogEntry>::iterator> collapsedIndex_;  ///< collapsedLogs_ を種類と文字で引く
 
     std::array<bool, static_cast<size_t>(Window::Count)> windowVisibility_{};  ///< ウィンドウ表示フラグ（Window で添字）
     std::array<bool, static_cast<size_t>(Window::Count)> startupWindows_{};    ///< 起動時に開くウィンドウ（EngineSettingsWindow が編集・保存する）

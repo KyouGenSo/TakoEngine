@@ -30,6 +30,7 @@
 #include "UnsavedChangesModal.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cctype>
 #include <iomanip>
 #include <sstream>
@@ -41,6 +42,7 @@
 #include <format>
 #include <span>
 #include <cmath>
+#include <utility>
 
 namespace Tako {
 
@@ -118,7 +120,9 @@ namespace Tako {
   // シングルトンインスタンス
   std::unique_ptr<DebugUIManager> DebugUIManager::instance_ = nullptr;
 
-  DebugUIManager::DebugUIManager(Token) {}
+  DebugUIManager::DebugUIManager(Token) {
+    RunLogSelfTest();
+  }
   DebugUIManager::~DebugUIManager() = default;
 
   DebugUIManager* DebugUIManager::GetInstance() {
@@ -845,14 +849,13 @@ namespace Tako {
       { ICON_FA_TRIANGLE_EXCLAMATION, colors.warning,                          &showWarning_, "Warning" },
       { ICON_FA_CIRCLE_XMARK,         colors.error,                            &showError_,   "Error" },
     };
-    int counts[std::size(logStyles)] = {};
-    for (const LogEntry& log : consoleLogs_) {
-      ++counts[static_cast<size_t>(log.type)];
-    }
+    static_assert(std::size(logStyles) == std::tuple_size_v<decltype(logCounts_)>);
 
     if (UI::IconButton(ICON_FA_TRASH_CAN, "Clear")) {
       ClearLogs();
     }
+    ImGui::SameLine();
+    UI::IconToggle(ICON_FA_LAYER_GROUP, "Collapse: show identical logs as one line with a count", &isCollapsed_);
     UI::ToolbarSeparator();
     for (size_t i = 0; i < std::size(logStyles); ++i) {
       const LogStyle& logStyle = logStyles[i];
@@ -860,7 +863,7 @@ namespace Tako {
         ImGui::SameLine();
       }
       // 件数を種類の色にすると ON の背景の上で読めないテーマがあるので、アイコンだけ種類の色にする。ボタンの文字は 1 色なので、中身は自分で描く
-      const std::string count     = std::to_string(counts[i]);
+      const std::string count     = std::to_string(logCounts_[i]);
       const ImVec2      padding   = ImGui::GetStyle().FramePadding;
       const float       iconWidth = ImGui::CalcTextSize(logStyle.icon).x + ImGui::GetStyle().ItemInnerSpacing.x;
       ImGui::PushStyleColor(ImGuiCol_Button, *logStyle.isShown ? colors.toggleOn : ImGui::GetStyleColorVec4(ImGuiCol_Button));
@@ -884,16 +887,28 @@ namespace Tako {
 
     ImGui::BeginChild("ScrollingRegion", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
 
-    for (const LogEntry& log : consoleLogs_) {
+    const auto drawLog = [&](const LogEntry& log) {
       const LogStyle& logStyle = logStyles[static_cast<size_t>(log.type)];
       if (!*logStyle.isShown || !consoleFilter_.PassFilter(log.message.c_str())) {
-        continue;
+        return;
       }
-      // ponytail: 1 行 1 アイテムにするため、時刻も種類の色で出す。時刻だけ薄くするなら行を分け、ImGuiListClipper で見える行だけ描く
-      ImGui::TextColored(logStyle.color, "%s  %s  %s", logStyle.icon, log.timestamp.c_str(), log.message.c_str());
+      // ponytail: 1 行 1 アイテムにするため、時刻と回数も種類の色で出す。時刻だけ薄くするなら行を分け、ImGuiListClipper で見える行だけ描く
+      if (log.count > 1) {
+        ImGui::TextColored(logStyle.color, "%s  %s  %s  (%d)", logStyle.icon, log.timestamp.c_str(), log.message.c_str(), log.count);
+      }
+      else {
+        ImGui::TextColored(logStyle.color, "%s  %s  %s", logStyle.icon, log.timestamp.c_str(), log.message.c_str());
+      }
       if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
         OpenLogLocation(log.message);
       }
+    };
+
+    if (isCollapsed_) {
+      std::ranges::for_each(collapsedLogs_, drawLog);
+    }
+    else {
+      std::ranges::for_each(consoleLogs_, drawLog);
     }
 
     // 一番下を見ているときだけ追う（上へ戻して読んでいる間は動かさない）
@@ -1173,6 +1188,22 @@ namespace Tako {
     entry.message = message;
     entry.timestamp = GetCurrentTimestamp();
 
+    ++logCounts_[static_cast<size_t>(type)];
+
+    // 種類と文字が同じログは、最初に出た行の回数を増やして、時刻を今のログの物にする。まとめた一覧も、上限を超えたら最初に出た行から消す
+    const auto [same, isNew] = collapsedIndex_.try_emplace({ type, message });
+    if (isNew) {
+      same->second = collapsedLogs_.insert(collapsedLogs_.end(), entry);
+      if (collapsedLogs_.size() > static_cast<size_t>(maxConsoleLogs_)) {
+        collapsedIndex_.erase(std::pair{ collapsedLogs_.front().type, collapsedLogs_.front().message });
+        collapsedLogs_.pop_front();
+      }
+    }
+    else {
+      ++same->second->count;
+      same->second->timestamp = entry.timestamp;
+    }
+
     consoleLogs_.push_back(entry);
 
     // 最大数を超えたら古いログを削除
@@ -1181,8 +1212,32 @@ namespace Tako {
     }
   }
 
+  void DebugUIManager::RunLogSelfTest() {
+    // A, B, A の順でも A は 1 行にまとまり、種類が違えば別の行になる
+    PushLog("A", LogType::Info);
+    PushLog("B", LogType::Info);
+    PushLog("A", LogType::Info);
+    PushLog("A", LogType::Warning);
+    assert(consoleLogs_.size() == 4 && collapsedLogs_.size() == 3 && collapsedLogs_.front().count == 2);
+    assert(logCounts_[static_cast<size_t>(LogType::Info)] == 3 && logCounts_[static_cast<size_t>(LogType::Warning)] == 1);
+    ClearLogs();
+    assert(consoleLogs_.empty() && collapsedLogs_.empty() && collapsedIndex_.empty() && logCounts_[0] == 0);
+
+    // 上限を超えると最初に出た行から消え、消えた行と同じログは新しい行になる
+    const int maxLogs = std::exchange(maxConsoleLogs_, 2);
+    for (const char* message : { "A", "B", "C", "A" }) {
+      PushLog(message, LogType::Info);
+    }
+    assert(collapsedLogs_.size() == 2 && collapsedIndex_.size() == 2 && collapsedLogs_.front().message == "C" && collapsedLogs_.back().count == 1);
+    maxConsoleLogs_ = maxLogs;
+    ClearLogs();
+  }
+
   void DebugUIManager::ClearLogs() {
     consoleLogs_.clear();
+    collapsedLogs_.clear();
+    collapsedIndex_.clear();
+    logCounts_.fill(0);
   }
 
   std::string DebugUIManager::GetCurrentTimestamp() {

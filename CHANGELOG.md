@@ -31,6 +31,7 @@
 - Engine Settings > Physics（と Collision Debug の窓）に、Collider Debug Draw の選択肢を追加。色分け（`Debug Color`。`Sleep` なら、寝ている Rigidbody が赤で出る）と、速度・重心・ボディを囲む箱の線を足せる
 - Collider・Rigidbody・Joint の Inspector に、今の設定で使う欄だけが出る（Shape が Box なら Size、Body Type が Kinematic なら Mass などは出ない、など）。隠れた欄の値は残る
 - TPROPERTY に `ShowIf = 式` を追加。式が `false` の間、その欄を Inspector に出さない（例：`TPROPERTY(Edit, ShowIf = usesTimer_)`）
+- エディタの Console に Collapse のボタンを追加（既定はオフ）。オンの間は、種類と文字が同じログが 1 行にまとまり、行の右に出た回数が出る（時刻は最後に出た時の物）
 
 ### 直しが要る変更（ゲーム側）
 - エンジンを入れ替えたら、エディタでプロジェクトを 1 回開く。保存形式の変換の確認が出て、今あるシーンとプレハブの Collider に `Is Trigger` のオンが付く（今までどおり、重なりを知らせる）。変換されたファイルはコミットする

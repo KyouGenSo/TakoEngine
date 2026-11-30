@@ -1037,6 +1037,8 @@ public: //メンバー変数
     Tako::Logger::Log("Score: %d\n", score_);
 ```
 
+毎フレーム出すログで Console が流れるときは、Console のツールバーの Collapse（Clear の右のボタン）をオンにします。同じ文字のログが 1 行にまとまり、行の右に出た回数が出ます。時刻は、最後に出た時の物です。
+
 ### 14.2 Inspector に追加の表示を出す
 
 `DrawCustomImGui` を override すると、Inspector の、自動で出る欄の下に、好きな表示やボタンを足せます。ImGui をそのまま使います。
