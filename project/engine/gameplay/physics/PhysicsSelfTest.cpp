@@ -697,6 +697,77 @@ namespace Tako {
     }
 
     /// <summary>
+    /// 支えが世界から出ると、触れて寝ていた Rigidbody が起きる（支えを失った箱は床まで落ちる）：動かない箱を消す・Actor をオフにする・Collider を止める、
+    /// 寝ている Dynamic の箱を消す、隣の Character Controller を消す。Trigger を消しても、中で寝ている箱は起きない
+    /// </summary>
+    void CheckSupportRemoval()
+    {
+      PhysicsWorld* physics = PhysicsWorld::GetInstance();
+      if (!physics->CanCollide(ColliderComponent::kActorLayer, ColliderComponent::kActorLayer)) {
+        return;
+      }
+      BaseScene scene;
+      scene.BeginPlay();
+      const ColliderProbe floor = SpawnSolid(scene, { 0.0f, -0.5f, 0.0f }, ColliderComponent::Shape::Box);
+      floor.actor->GetTransform().scale = { 1000.0f, 1.0f, 1000.0f };
+
+      // 大きさ 1 の箱の支え（上の面が y = 1）と、その上に載せた Dynamic の箱の組
+      struct Stack {
+        ColliderProbe       support;
+        Actor*              rider     = nullptr;
+        RigidbodyComponent* riderBody = nullptr;
+      };
+      const auto spawnStack = [&scene](float x) {
+        const ColliderProbe support = SpawnSolid(scene, { x, 0.5f, 0.0f }, ColliderComponent::Shape::Box);
+        const ColliderProbe rider   = SpawnSolid(scene, { x, 1.5f, 0.0f }, ColliderComponent::Shape::Box);
+        return Stack{ support, rider.actor, AddRigidbody(rider.actor) };
+      };
+      const Stack         destroyed          = spawnStack(0.0f);
+      const Stack         inactive           = spawnStack(10.0f);
+      const Stack         disabled           = spawnStack(20.0f);
+      const Stack         dynamic            = spawnStack(30.0f);
+      RigidbodyComponent* dynamicSupportBody = AddRigidbody(dynamic.support.actor);
+
+      // 床に立つ Character Controller（カプセルの半径 0.5）と、その隣に接して置いた箱
+      const Probe walker = SpawnProbe(scene, { 40.0f, 1.5f, 0.0f });
+      walker.actor->AddComponent(std::make_unique<CharacterControllerComponent>(), "CharacterController");
+      const ColliderProbe beside     = SpawnSolid(scene, { 41.0f, 0.5f, 0.0f }, ColliderComponent::Shape::Box);
+      RigidbodyComponent* besideBody = AddRigidbody(beside.actor);
+
+      // 半径 1 の Trigger と、その中の箱
+      const ColliderProbe zone       = SpawnTrigger(scene, { 50.0f, 0.5f, 0.0f });
+      const ColliderProbe inside     = SpawnSolid(scene, { 50.0f, 0.5f, 0.0f }, ColliderComponent::Shape::Box);
+      RigidbodyComponent* insideBody = AddRigidbody(inside.actor);
+      scene.UpdateAlways();
+      RunFrames(scene, 120);
+
+      RigidbodyComponent* const sleepers[] = { destroyed.riderBody, inactive.riderBody, disabled.riderBody, dynamic.riderBody, dynamicSupportBody, besideBody, insideBody };
+      for (RigidbodyComponent* sleeper : sleepers) {
+        sleeper->Sleep();
+        assert(sleeper->IsSleeping());
+      }
+
+      scene.Destroy(destroyed.support.actor);
+      inactive.support.actor->SetActive(false);
+      disabled.support.collider->SetActive(false);
+      scene.Destroy(dynamic.support.actor);
+      scene.Destroy(walker.actor);
+      scene.Destroy(zone.actor);
+      scene.UpdateAlways();
+      RunFrames(scene, 1);
+      assert(!besideBody->IsSleeping());
+      assert(insideBody->IsSleeping());
+
+      RunFrames(scene, 90);
+      for (const Stack* stack : { &destroyed, &inactive, &disabled, &dynamic }) {
+        assert(stack->rider->GetTransform().translate.y < 1.0f);
+      }
+
+      scene.Shutdown();
+      assert(physics->GetBodyCount() == 0);
+    }
+
+    /// <summary>
     /// 当たりの知らせに入る値。落ちた球の Enter：触れた位置が床の面、向きが床から球へ（上）、速度の差が上向き、力積が正。床の側は、向きと速度の差が逆。
     /// Stay は力積が 0、Exit は相手だけ。Trigger の重なりでも、触れた位置が入る（力積は 0）
     /// </summary>
@@ -1326,6 +1397,7 @@ namespace Tako {
     CheckColliderComponent();
     CheckRigidbody();
     CheckRigidbodyControls();
+    CheckSupportRemoval();
     CheckCollisionInfo();
     CheckMeshShapes();
     CheckJoints();

@@ -828,7 +828,7 @@ void Rocket::OnCollisionEnter(const Tako::Collision& collision) {
 - Play 中に、Collider の付いた子の Actor を親に対して動かしても、形は付いていきません（形が作り直されるのは、Collider の値や Active を変えたとき）
 - Collider が 1 つも無い Rigidbody は、何にも当たらずに落ちます
 - `AddForceAtPosition`・`AddImpulseAtPosition` は、掛ける位置（ワールド）を決められます。重心から外れた位置に掛けると、回す力にもなります
-- 動きの止まった Dynamic は、計算を省くために寝ます。力や衝撃を掛けたとき・何かが当たったときは、自分で起きます。スクリプトからは、`IsSleeping`・`WakeUp`・`Sleep` で調べる・起こす・寝かせる事ができます
+- 動きの止まった Dynamic は、計算を省くために寝ます。力や衝撃を掛けたとき・何かが当たったとき・触れていた物が消えた（オフにされた）ときは、自分で起きます。スクリプトからは、`IsSleeping`・`WakeUp`・`Sleep` で調べる・起こす・寝かせる事ができます
 
 ### 11.6 モデルの形（Mesh と Convex Hull）
 

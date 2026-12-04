@@ -72,6 +72,7 @@ namespace Tako {
     constexpr JPH::uint kTempAllocatorBytes = 10 * 1024 * 1024;  ///< 1 ステップの作業用。足りない分は malloc に回る
     constexpr float     kMinShapeSize       = 0.001f;            ///< 大きさ 0 の形は Jolt が扱えないので、ここまで切り上げる
     constexpr float     kMinMass            = 0.001f;            ///< 質量 0 の Dynamic は Jolt が扱えないので、ここまで切り上げる
+    constexpr float     kWakeMargin         = 0.1f;              ///< 世界から出すボディの周りを起こすときに、囲む箱を広げる幅。触れている物どうしの箱は、接触の許容の分だけ離れている事がある
 
     // lockedAxes のビットは、Jolt の「動ける軸」のビットと同じ並び
     static_assert(PhysicsWorld::kLockPositionX == static_cast<uint32_t>(JPH::EAllowedDOFs::TranslationX)
@@ -717,6 +718,11 @@ namespace Tako {
     void WakeBody(BodyHandle handle);
 
     /// <summary>
+    /// id のボディの周りの、寝ているボディを起こす（世界から出す直前に呼ぶ。Jolt は、ボディを外しても周りを起こさない）
+    /// </summary>
+    void WakeNeighbors(const JPH::BodyID& id);
+
+    /// <summary>
     /// handle につないだジョイントを、両方のボディが世界に入っているときだけ効かせる（世界から出したボディを、Jolt に触らせない）
     /// </summary>
     void RefreshJoints(BodyHandle handle);
@@ -1127,6 +1133,14 @@ namespace Tako {
     }
   }
 
+  void PhysicsWorld::Impl::WakeNeighbors(const JPH::BodyID& id)
+  {
+    JPH::BodyInterface& bodyInterface = system.GetBodyInterface();
+    JPH::AABox          bounds        = bodyInterface.GetTransformedShape(id).GetWorldSpaceBounds();
+    bounds.ExpandBy(JPH::Vec3::sReplicate(kWakeMargin));
+    bodyInterface.ActivateBodiesInAABox(bounds, JPH::BroadPhaseLayerFilter(), JPH::ObjectLayerFilter());
+  }
+
   void PhysicsWorld::Impl::RefreshJoints(BodyHandle handle)
   {
     // 相手がワールドのジョイントは、2 つ目が kInvalidBody（見つからない）
@@ -1511,6 +1525,10 @@ namespace Tako {
 
     JPH::BodyInterface& bodies = impl_->system.GetBodyInterface();
     if (found->second.isInWorld) {
+      // Trigger には物が乗らないので、周りは起こさない
+      if (found->second.settings.kind != BodyKind::Trigger) {
+        impl_->WakeNeighbors(found->second.id);
+      }
       bodies.RemoveBody(found->second.id);
     }
     bodies.DestroyBody(found->second.id);
@@ -1540,6 +1558,9 @@ namespace Tako {
       return;
     }
     impl_->RefreshJoints(body);
+    if (record.settings.kind != BodyKind::Trigger) {
+      impl_->WakeNeighbors(record.id);
+    }
     bodies.RemoveBody(record.id);
     // 当たっていた組は、次の配布で Exit を出す
     impl_->MoveToPendingExits(record.owners);
@@ -1553,15 +1574,21 @@ namespace Tako {
     }
     BodyRecord& record = found->second;
     record.shapes.assign(shapes.begin(), shapes.end());
-    impl_->RebuildShape(record);
 
-    // 形から外れた通知先の組だけを捨てる（残る通知先の組は続く）
+    // 形から外れた通知先（消えた・止められた Collider）
     std::vector<Component*> removed;
     for (Component* owner : record.owners) {
       if (std::ranges::none_of(record.shapes, [owner](const Shape& shape) { return shape.owner == owner; })) {
         removed.push_back(owner);
       }
     }
+    // 形が減るときは、作り直す前に、今の形に触れていた物を起こす（Rigidbody の Actor を消すと、先に Collider が形を外す）
+    if (!removed.empty() && record.isInWorld && record.settings.kind != BodyKind::Trigger) {
+      impl_->WakeNeighbors(record.id);
+    }
+    impl_->RebuildShape(record);
+
+    // 外れた通知先の組だけを捨てる（残る通知先の組は続く）
     impl_->ForgetOwners(removed);
     impl_->SetOwners(body, record);
   }
@@ -1692,6 +1719,9 @@ namespace Tako {
     }
     Component* const owners[] = { found->second.settings.owner };
     impl_->ForgetOwners(owners);
+    if (found->second.isInWorld) {
+      impl_->WakeNeighbors(found->second.character->GetInnerBodyID());
+    }
     // 中に持たせたボディは、CharacterVirtual が消す
     impl_->characters.erase(found);
   }
@@ -1711,6 +1741,7 @@ namespace Tako {
       bodies.AddBody(record.character->GetInnerBodyID(), JPH::EActivation::Activate);
       return;
     }
+    impl_->WakeNeighbors(record.character->GetInnerBodyID());
     bodies.RemoveBody(record.character->GetInnerBodyID());
     // 当たっていた組は、次の配布で Exit を出す
     Component* const owners[] = { record.settings.owner };
