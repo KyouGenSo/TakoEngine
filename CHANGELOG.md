@@ -10,6 +10,7 @@
 - Animator コンポーネントに、スクリプトから呼ぶ関数を追加。スケルタルアニメーションは `PlayAnimation("Run", 0.2f)`、Animation Editor のクリップは `PlayClip("HitFlash")` で流せる（ループ・速度・一時停止・終わったかの関数もある。マニュアルの 15 章の Animator）
 - Animator のスケルタルアニメーションの欄を、名前の入力から一覧（Animation）に変えた。その下に、確認用の一時停止・再生位置・速度・ループの欄がある（シーンには保存されない）
 - Engine Settings の Startup Windows で、Behavior Tree Editor を選べるようにした
+- Behavior Tree Editor の Delete を、表示中のツリーを消す形に変えた（確認の後でごみ箱へ移し、default に戻る。他のツリーは、切り替えてから消す）
 
 ## [2.1.6] - 2026-11-30
 

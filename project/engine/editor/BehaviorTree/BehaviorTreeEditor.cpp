@@ -1,6 +1,7 @@
 #ifdef TAKO_EDITOR
 
 #include "BehaviorTreeEditor.h"
+#include "AssetBrowser.h"
 #include "EditorUI.h"
 #include "BTChildSort.h"
 #include "BTComposite.h"
@@ -32,6 +33,9 @@ std::vector<BehaviorTreeEditor*>& Instances() {
 
 // ノードの一覧に出す分類の順（TCLASS の Category）
 constexpr const char* kNodeCategories[] = { "Composite", "Action", "Condition", "Decorator" };
+
+// 開くツリーが決まっていないとき（起動時と、表示中のツリーを消した後）の名前
+constexpr const char* kDefaultTreeName = "default";
 
 constexpr float kInspectorInitialWidth = 320.0f;
 constexpr float kInspectorMinWidth     = 160.0f;
@@ -76,7 +80,7 @@ void BehaviorTreeEditor::Initialize(const EditorConfig& config) {
   editorConfig_->SettingsFile = nullptr;
 
   currentTreeName_ = config_.initialTreeFile.empty()
-    ? "default"
+    ? kDefaultTreeName
     : std::filesystem::path(config_.initialTreeFile).stem().string();
 
   editorContext_ = ed::CreateEditor(editorConfig_.get());
@@ -299,9 +303,14 @@ void BehaviorTreeEditor::DrawToolbar() {
     ImGui::OpenPopup("New Tree##popup");
   }
   ImGui::SameLine();
+  // まだ保存していないツリーには、消すファイルが無い
+  const bool hasFile = std::ranges::find(availableTrees, currentTreeName_) != availableTrees.end();
+  ImGui::BeginDisabled(!hasFile);
   if (ImGui::Button(ICON_FA_TRASH_CAN "  Delete##bte_tree")) {
-    ImGui::OpenPopup("Delete Tree##popup");
+    deletePrompt_.Request(std::format("Delete tree '{}'?\n{} will be moved to the Recycle Bin.", currentTreeName_, GetTreeFilePath(currentTreeName_)),
+                          ICON_FA_TRASH_CAN "  Delete", [this, name = currentTreeName_] { DeleteTree(name); });
   }
+  ImGui::EndDisabled();
 
   // 新規ツリー作成ポップアップ
   static char newTreeNameBuf[128] = "";
@@ -353,24 +362,7 @@ void BehaviorTreeEditor::DrawToolbar() {
     ImGui::EndPopup();
   }
 
-  // 削除確認ポップアップ
-  if (ImGui::BeginPopupModal("Delete Tree##popup", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::Text("Delete which tree? (currently editing tree cannot be deleted)");
-    ImGui::Separator();
-    for (const auto& tree : availableTrees) {
-      if (tree == currentTreeName_) continue;  // 編集中ツリーは選択肢から除外
-      if (ImGui::Button(("Delete: " + tree).c_str())) {
-        DeleteTree(tree);
-        ImGui::CloseCurrentPopup();
-        break;
-      }
-    }
-    ImGui::Separator();
-    if (ImGui::Button("Cancel##del")) {
-      ImGui::CloseCurrentPopup();
-    }
-    ImGui::EndPopup();
-  }
+  deletePrompt_.Draw("Delete Tree##BehaviorTreeEditor");
 
   // 未保存変更モーダル (RunOrConfirm から発動)。保存に失敗したらモーダルを開いたままにする
   unsavedPrompt_.Draw("Unsaved Changes##modal", [this] { return SaveTree(currentTreeName_); });
@@ -1412,26 +1404,37 @@ bool BehaviorTreeEditor::CreateTreeFromCopy(const std::string& sourceTreeName, c
 }
 
 bool BehaviorTreeEditor::DeleteTree(const std::string& treeName) {
-  if (treeName == currentTreeName_) {
+  const std::string treePath = GetTreeFilePath(treeName);
+  if (!MoveToRecycleBin({ treePath })) {
     DebugUIManager::GetInstance()->AddLog(
-      "[BehaviorTreeEditor] DeleteTree: cannot delete currently editing tree: " + treeName,
-      DebugUIManager::LogType::Warning);
+      "[BehaviorTreeEditor] DeleteTree: failed to delete " + treePath,
+      DebugUIManager::LogType::Error);
     return false;
   }
-  const std::string treePath = GetTreeFilePath(treeName);
-  std::error_code ec;
-  bool ok = std::filesystem::remove(treePath, ec);
-  if (ok) {
-    DebugUIManager::GetInstance()->AddLog(
-      "[BehaviorTreeEditor] DeleteTree: removed tree " + treePath,
-      DebugUIManager::LogType::Info);
+  DebugUIManager::GetInstance()->AddLog(
+    "[BehaviorTreeEditor] DeleteTree: deleted " + treePath,
+    DebugUIManager::LogType::Info);
+
+  // このツリーで動いている物は止める（ファイルが無いときの Play と同じ状態）
+  for (BehaviorTreeComponent* component : BehaviorTreeComponent::GetPlaying()) {
+    if (component->GetTreeName() == treeName) {
+      component->GetTree().SetRootNode(nullptr);
+    }
   }
-  else {
-    DebugUIManager::GetInstance()->AddLog(
-      "[BehaviorTreeEditor] DeleteTree: failed to remove " + treePath + " (" + ec.message() + ")",
-      DebugUIManager::LogType::Error);
+  if (treeName == currentTreeName_) {
+    OpenDefaultTree();
   }
-  return ok;
+  return true;
+}
+
+void BehaviorTreeEditor::OpenDefaultTree() {
+  // default のファイルがあれば読む（空のキャンバスのまま Save して、上書きしないように）
+  if (std::filesystem::is_regular_file(GetTreeFilePath(kDefaultTreeName)) && LoadTree(kDefaultTreeName)) {
+    return;
+  }
+  Clear();
+  treeTracker_.Reset();
+  currentTreeName_ = kDefaultTreeName;
 }
 
 void BehaviorTreeEditor::SwitchTree(const std::string& treeName) {

@@ -12,6 +12,7 @@
 #include <imgui_node_editor.h>
 
 #include "BTNode.h"
+#include "ConfirmPrompt.h"
 #include "EditorTypes.h"
 #include "EditTracker.h"
 #include "ShortcutTable.h"
@@ -119,7 +120,7 @@ public: //メンバー関数
   bool CreateTreeFromCopy(const std::string& sourceTreeName, const std::string& newTreeName);
 
   /// <summary>
-  /// 指定ツリーのファイルを削除 (現在編集中のツリーは削除不可)。
+  /// 指定ツリーのファイルをごみ箱へ移す。編集中のツリーを消したら、default のツリーに戻る。
   /// </summary>
   /// <param name="treeName">削除対象ツリー名</param>
   /// <returns>成功すれば true</returns>
@@ -330,6 +331,11 @@ private: //非公開関数
   std::string GetTreeFilePath(const std::string& treeName) const;
 
   /// <summary>
+  /// default のツリーを開く。ファイルがあれば読み、無ければ空のキャンバスにする
+  /// </summary>
+  void OpenDefaultTree();
+
+  /// <summary>
   /// 未保存の変更があれば確認モーダルを予約して true を返し、無ければすぐ action を実行してその結果を返す
   /// </summary>
   /// <param name="actionName">確認モーダルのボタン名に使う操作名（Switch など）</param>
@@ -374,6 +380,7 @@ private: //メンバー変数
 
   EditTracker<> treeTracker_{ "Behavior Tree Editor", { [this] { return SnapshotTree(); }, [this](const std::string& tree) { RestoreTree(tree); }, [this] { return HashTree(); } } };               ///< 編集の検出・未保存の印・Undo（Save / Load で未保存を外す）
   UnsavedChangesPrompt                                                                                                                                     unsavedPrompt_;  ///< 未保存のままツリーを切り替える・作るときの確認
+  ConfirmPrompt                                                                                                                                            deletePrompt_;   ///< 表示中のツリーを消す前の確認
 };
 
 } // namespace Tako
