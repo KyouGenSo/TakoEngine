@@ -184,8 +184,14 @@ namespace Tako {
   /// </summary>
   TAKO_API void OpenScriptFile(std::string_view typeName);
 
-  // アセットの種類（kind）："Texture" "Cubemap" "Model" "Material" "Scene" "Prefab" "ParticlePreset" "AnimationClip" "UILayout" "BehaviorTree"
+  // アセットの種類（kind）："Texture" "Cubemap" "Model" "ModelAnimation" "Material" "Scene" "Prefab" "ParticlePreset" "AnimationClip" "UILayout" "BehaviorTree"
   // "PostEffectProfile" "Sound" "Font" "Script"。値（value）は、その種類を読む関数に渡す文字列（テクスチャのキー・モデルのパス・名前・型名など）
+  // .gltf / .glb は中身で分かれ、メッシュがあれば "Model"、無ければ "ModelAnimation"（アニメーションだけのファイル）
+
+  /// <summary>
+  /// .gltf / .glb を中身で "Model" と "ModelAnimation" に分ける判定を確かめる（起動時に 1 回）
+  /// </summary>
+  TAKO_API void RunAssetFilterSelfTest();
 
   /// <summary>
   /// path が kind のファイルなら値。違えば nullopt

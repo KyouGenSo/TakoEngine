@@ -9,6 +9,7 @@
 #include "ColorFunc.h"
 #include "ShadowRenderer.h"
 #include "FrameTimer.h"
+#include "Logger.h"
 #include "StringUtility.h"
 
 #include <assimp/Importer.hpp>
@@ -135,6 +136,77 @@ namespace Tako {
         return key.starts_with(textureDir) ? key.substr(textureDir.size()) : key;
       }
       return StringUtility::ConvertString(toRelative(written).generic_wstring());
+    }
+
+    /// <summary>
+    /// エディタでは Console に警告として出し、エディタの無い構成では VS の出力へ出す
+    /// </summary>
+    void Warn(const std::string& message)
+    {
+#ifdef TAKO_EDITOR
+      DebugUIManager::GetInstance()->AddLog(message, DebugUIManager::LogType::Warning);
+#else
+      Logger::Log(message + "\n");
+#endif
+    }
+
+    using NamedAnimations = std::vector<std::pair<std::string, Animation>>;
+
+    /// <summary>
+    /// ファイルに入っているアニメーションを、中の名前（無ければ Animation_番号）と組にして全部読む。読めなければ空
+    /// </summary>
+    NamedAnimations ReadAnimations(const std::string& filePath)
+    {
+      NamedAnimations  result;
+      Assimp::Importer importer;
+      const aiScene*   scene = importer.ReadFile(filePath.c_str(), 0);
+      if (!scene) {
+        Warn("Animation file could not be read: " + filePath + " (" + importer.GetErrorString() + ")");
+        return result;
+      }
+
+      for (uint32_t animIndex = 0; animIndex < scene->mNumAnimations; ++animIndex) {
+        const aiAnimation* source = scene->mAnimations[animIndex];
+        Animation          animation;
+        animation.duration = static_cast<float>(source->mDuration / source->mTicksPerSecond);
+
+        std::string animName = source->mName.C_Str();
+        if (animName.empty()) {
+          animName = "Animation_" + std::to_string(animIndex);
+        }
+
+        for (uint32_t channelIndex = 0; channelIndex < source->mNumChannels; ++channelIndex) {
+          const aiNodeAnim* channel       = source->mChannels[channelIndex];
+          NodeAnimation&    nodeAnimation = animation.nodeAnimations[channel->mNodeName.C_Str()];
+
+          for (uint32_t keyIndex = 0; keyIndex < channel->mNumPositionKeys; ++keyIndex) {
+            const aiVectorKey& key = channel->mPositionKeys[keyIndex];
+            // 右手系から左手系へ（ReadNode と同じ変換）
+            nodeAnimation.translate.keyFrames.push_back({ static_cast<float>(key.mTime / source->mTicksPerSecond), Vector3(-key.mValue.x, key.mValue.y, key.mValue.z) });
+          }
+          for (uint32_t keyIndex = 0; keyIndex < channel->mNumRotationKeys; ++keyIndex) {
+            const aiQuatKey& key = channel->mRotationKeys[keyIndex];
+            nodeAnimation.rotate.keyFrames.push_back({ static_cast<float>(key.mTime / source->mTicksPerSecond), Quaternion(key.mValue.x, -key.mValue.y, -key.mValue.z, key.mValue.w) });
+          }
+          for (uint32_t keyIndex = 0; keyIndex < channel->mNumScalingKeys; ++keyIndex) {
+            const aiVectorKey& key = channel->mScalingKeys[keyIndex];
+            nodeAnimation.scale.keyFrames.push_back({ static_cast<float>(key.mTime / source->mTicksPerSecond), Vector3(key.mValue.x, key.mValue.y, key.mValue.z) });
+          }
+        }
+        result.emplace_back(std::move(animName), std::move(animation));
+      }
+      return result;
+    }
+
+    /// <summary>
+    /// パスのファイル名から拡張子を除いた部分（"Player/Run.gltf" なら "Run"）
+    /// </summary>
+    std::string FileStem(const std::string& file)
+    {
+      const size_t slash = file.find_last_of('/');
+      const size_t begin = slash == std::string::npos ? 0 : slash + 1;
+      const size_t dot   = file.find_last_of('.');
+      return file.substr(begin, dot != std::string::npos && dot > begin ? dot - begin : std::string::npos);
     }
 
   } // namespace
@@ -506,6 +578,7 @@ namespace Tako {
 
     if (this->hasAnimation_) {
       newModel->animations_ = this->animations_;
+      newModel->externalAnimationNames_ = this->externalAnimationNames_;
       newModel->currentAnimationName_ = this->currentAnimationName_;
       // 各アニメーションの時間をリセット
       for (const auto& [name, animation] : this->animations_) {
@@ -1187,73 +1260,75 @@ namespace Tako {
 
   void Model::LoadAnimationFile(const std::string& directoryPath, const std::string& fileName)
   {
-    Assimp::Importer importer;
-    std::string filePath = directoryPath + "/" + fileName;
-    const aiScene* scene = importer.ReadFile(filePath.c_str(), 0);
-
-    // アニメーションがない場合は早期リターン
-    if (!scene->HasAnimations()) {
+    NamedAnimations loaded = ReadAnimations(directoryPath + "/" + fileName);
+    if (loaded.empty()) {
       hasAnimation_ = false;
       return;
     }
 
-    // すべてのアニメーションを読み込む
-    for (uint32_t animIndex = 0; animIndex < scene->mNumAnimations; ++animIndex) {
-      Animation animation;
-      aiAnimation* aiAnimation = scene->mAnimations[animIndex];
-      animation.duration = static_cast<float>(aiAnimation->mDuration / aiAnimation->mTicksPerSecond); // アニメーションの長さを取得,秒に変換
-
-      // アニメーション名を取得（空の場合はデフォルト名を付ける）
-      std::string animName = aiAnimation->mName.C_Str();
-      if (animName.empty()) {
-        animName = "Animation_" + std::to_string(animIndex);
-      }
-
-      // ノードアニメーションの解析
-      for (uint32_t channelIndex = 0; channelIndex < aiAnimation->mNumChannels; ++channelIndex) {
-        aiNodeAnim* aiNodeAnim = aiAnimation->mChannels[channelIndex];
-        NodeAnimation& nodeAnimetion = animation.nodeAnimations[aiNodeAnim->mNodeName.C_Str()]; // ノード名をキーにしてノードアニメーションを取得
-
-        // 位置アニメーションの解析
-        for (uint32_t keyIndex = 0; keyIndex < aiNodeAnim->mNumPositionKeys; ++keyIndex) {
-          aiVectorKey& aiKey = aiNodeAnim->mPositionKeys[keyIndex];
-          KeyFrameVector3 keyFrame;
-          keyFrame.time = static_cast<float>(aiKey.mTime / aiAnimation->mTicksPerSecond); // 時間を秒に変換
-          keyFrame.value = Vector3(-aiKey.mValue.x, aiKey.mValue.y, aiKey.mValue.z);
-          nodeAnimetion.translate.keyFrames.push_back(keyFrame);
-        }
-
-        // 回転アニメーションの解析
-        for (uint32_t keyIndex = 0; keyIndex < aiNodeAnim->mNumRotationKeys; ++keyIndex) {
-          aiQuatKey& aiKey = aiNodeAnim->mRotationKeys[keyIndex];
-          KeyFrameQuaternion keyFrame;
-          keyFrame.time = static_cast<float>(aiKey.mTime / aiAnimation->mTicksPerSecond); // 時間を秒に変換
-          keyFrame.value = Quaternion(aiKey.mValue.x, -aiKey.mValue.y, -aiKey.mValue.z, aiKey.mValue.w); // クォータニオンの y,z 成分を反転,右手系から左手系に変換
-          nodeAnimetion.rotate.keyFrames.push_back(keyFrame);
-        }
-
-        // スケールアニメーションの解析
-        for (uint32_t keyIndex = 0; keyIndex < aiNodeAnim->mNumScalingKeys; ++keyIndex) {
-          aiVectorKey& aiKey = aiNodeAnim->mScalingKeys[keyIndex];
-          KeyFrameVector3 keyFrame;
-          keyFrame.time = static_cast<float>(aiKey.mTime / aiAnimation->mTicksPerSecond); // 時間を秒に変換
-          keyFrame.value = Vector3(aiKey.mValue.x, aiKey.mValue.y, aiKey.mValue.z);
-          nodeAnimetion.scale.keyFrames.push_back(keyFrame);
-        }
-      }
-
-      // アニメーションをマップに追加
-      animations_[animName] = animation;
-      animationTimes_[animName] = 0.0f;
-
-      // デフォルトでループ設定を true にする
-      animationLoopSettings_[animName] = true;
-      animationFinished_[animName] = false;
+    for (auto& [name, animation] : loaded) {
+      animations_[name]            = std::move(animation);
+      animationTimes_[name]        = 0.0f;
+      animationLoopSettings_[name] = true;
+      animationFinished_[name]     = false;
     }
 
-    // 最初のアニメーションをデフォルトに設定
-    if (!animations_.empty()) {
-      currentAnimationName_ = animations_.begin()->first;
+    // 最初に流すのは、名前順で先頭の物
+    currentAnimationName_ = animations_.begin()->first;
+  }
+
+  void Model::SetAnimationFiles(const std::vector<std::string>& files)
+  {
+    // ponytail: 書き出し直したファイルは、エディタを開き直すまで古いまま（モデルを持つ ModelManager と同じ）。要るなら更新時刻で読み直す
+    static std::unordered_map<std::string, NamedAnimations> cache;
+
+    for (const std::string& name : externalAnimationNames_) {
+      animations_.erase(name);
+      animationTimes_.erase(name);
+      animationLoopSettings_.erase(name);
+      animationFinished_.erase(name);
+    }
+    externalAnimationNames_.clear();
+
+    // エンジンのモデルでも、ファイルはゲームのモデルのフォルダーから探す（アセットの欄の値がそこからのパスのため）
+    const std::string directory = modelBasic_->GetDirectoryFolderName() + "/" + modelBasic_->GetModelFolderName() + "/";
+    for (const std::string& file : files) {
+      if (file.empty()) {
+        continue;
+      }
+      auto cached = cache.find(file);
+      if (cached == cache.end()) {
+        NamedAnimations loaded = ReadAnimations(directory + file);
+        // 読めなかったファイルは覚えない（後から置かれたら読めるように）
+        if (loaded.empty()) {
+          continue;
+        }
+        // 書き出しの既定の名前はファイルをまたいで重なりやすいので、1 つだけ入ったファイルはファイル名で呼ぶ
+        if (loaded.size() == 1) {
+          loaded.front().first = FileStem(file);
+        }
+        cached = cache.emplace(file, std::move(loaded)).first;
+      }
+
+      for (const auto& [name, animation] : cached->second) {
+        if (!animations_.emplace(name, animation).second) {
+          Warn("Animation '" + name + "' in " + file + " was skipped: model '" + modelFileName_ + "' already has an animation of that name");
+          continue;
+        }
+        animationTimes_[name] = 0.0f;
+        externalAnimationNames_.push_back(name);
+
+        const bool movesNoJoint = std::ranges::none_of(animation.nodeAnimations, [&](const auto& channel) { return skeleton_.jointMap.contains(channel.first); });
+        if (hasSkeleton_ && movesNoJoint) {
+          Warn("Animation '" + name + "' in " + file + " moves no bone of model '" + modelFileName_ + "' (the bone names do not match)");
+        }
+      }
+    }
+
+    hasAnimation_ = !animations_.empty();
+    if (!animations_.contains(currentAnimationName_)) {
+      currentAnimationName_ = hasAnimation_ ? animations_.begin()->first : std::string();
+      isTransitioning_      = false;
     }
   }
 
@@ -1522,8 +1597,8 @@ namespace Tako {
     // ループ処理または終了処理
     float duration = animations_[currentAnimationName_].duration;
     if (shouldLoop) {
-      // ループする場合は時間をリセット
-      animTime = std::fmod(animTime, duration);
+      // ループする場合は時間をリセット（キーが 1 つだけのポーズは長さが 0 で、fmod が NaN になる）
+      animTime = duration > 0.0f ? std::fmod(animTime, duration) : 0.0f;
       animationFinished_[currentAnimationName_] = false;
     }
     else {
@@ -1770,6 +1845,29 @@ namespace Tako {
       return it->second;
     }
     return false;  // デフォルトは未終了
+  }
+
+  void Model::SetAnimationTime(float time)
+  {
+    const auto it = animations_.find(currentAnimationName_);
+    if (it == animations_.end()) {
+      return;
+    }
+    animationTimes_[currentAnimationName_]    = std::clamp(time, 0.0f, it->second.duration);
+    animationFinished_[currentAnimationName_] = false;
+    isTransitioning_                          = false;
+  }
+
+  float Model::GetAnimationTime() const
+  {
+    const auto it = animationTimes_.find(currentAnimationName_);
+    return it != animationTimes_.end() ? it->second : 0.0f;
+  }
+
+  float Model::GetAnimationDuration() const
+  {
+    const auto it = animations_.find(currentAnimationName_);
+    return it != animations_.end() ? it->second.duration : 0.0f;
   }
 
   void Model::SaveCurrentPose()

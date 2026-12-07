@@ -134,6 +134,9 @@ namespace Tako {
 
   void DebugUIManager::Initialize() {
     RunUndoJournalSelfTest();
+#ifdef _DEBUG
+    RunAssetFilterSelfTest();
+#endif
     UndoJournal::Current() = &undoJournal_;
 
     // この起動が書き始める前に読む（残っていれば、前回は正常に終了していない）

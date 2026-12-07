@@ -165,6 +165,17 @@ namespace Tako {
     /// <param name="loop">ループするかどうか</param>
     void SetAnimationLoop(const std::string& animationName, bool loop);
 
+    /// <summary>
+    /// 別のファイルのアニメーションを、このモデルの物として持つ（前に渡した分は外す）。名前はファイル名で、複数入ったファイルだけ中の名前
+    /// </summary>
+    /// <param name="files">モデルのフォルダーからのパス（拡張子付き）。空の要素は飛ばす</param>
+    void SetAnimationFiles(const std::vector<std::string>& files);
+
+    /// <summary>
+    /// 今のアニメーションの再生位置（秒）を決める。0 から長さまでに収める
+    /// </summary>
+    void SetAnimationTime(float time);
+
     //============================================================
     //Getter
     //============================================================
@@ -243,6 +254,16 @@ namespace Tako {
     /// <param name="animationName">アニメーション名</param>
     /// <returns>アニメーションが終了していれば true</returns>
     bool IsAnimationFinished(const std::string& animationName) const;
+
+    /// <summary>
+    /// 今のアニメーションの再生位置（秒）。アニメーションが無ければ 0
+    /// </summary>
+    float GetAnimationTime() const;
+
+    /// <summary>
+    /// 今のアニメーションの長さ（秒）。アニメーションが無ければ 0
+    /// </summary>
+    float GetAnimationDuration() const;
 
   private: //非公開関数
     /// <summary>
@@ -409,6 +430,7 @@ namespace Tako {
     std::map<std::string, Animation> animations_;                    ///< 複数アニメーション対応のアニメーションマップ
     std::string                      currentAnimationName_;          ///< 現在再生中のアニメーション名
     std::map<std::string, float>     animationTimes_;                ///< 各アニメーションの再生時間
+    std::vector<std::string>         externalAnimationNames_;        ///< SetAnimationFiles で足したアニメーションの名前
     Skeleton                         skeleton_;                      ///< スケルトン情報
     bool                             hasAnimation_         = false;  ///< アニメーション有無フラグ
     bool                             hasSkeleton_          = false;  ///< スケルトン有無フラグ

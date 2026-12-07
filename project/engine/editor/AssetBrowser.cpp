@@ -18,13 +18,18 @@
 #include <shellapi.h>
 #include <wrl/client.h>
 
+#include <json.hpp>
+
 #include <algorithm>
+#include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <format>
+#include <fstream>
 #include <map>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 
 namespace Tako {
 
@@ -54,22 +59,88 @@ namespace Tako {
       bool             keepDir = false;
     };
 
+    using AssetFilter = bool (*)(const fs::path& path);
+
     struct AssetKind {
       std::string_view              name;
       std::vector<AssetRoot>        roots;
-      std::vector<std::string_view> extensions;             ///< ファイル名の末尾と比べる（".mat.json" のように 2 段のものもある）
-      bool                          keepExtension = false;  ///< 値に拡張子を残す（ファイル名で読む種類）
+      std::vector<std::string_view> extensions;               ///< ファイル名の末尾と比べる（".mat.json" のように 2 段のものもある）
+      bool                          keepExtension = false;    ///< 値に拡張子を残す（ファイル名で読む種類）
+      AssetFilter                   accepts       = nullptr;  ///< フォルダと拡張子が合ったファイルを、中身で絞る（null なら絞らない）
     };
 
     // TextureManager は小文字 ".dds" 以外を WIC で読むので、拡張子は大文字小文字を区別して比べる
     const std::vector<std::string_view> kImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".dds" };
 
+    /// <summary>
+    /// .gltf / .glb にメッシュが入っているか（無ければアニメーションだけのファイル）。読めないファイルは true
+    /// </summary>
+    bool GltfHasMeshes(const fs::path& path) {
+      struct Entry {
+        fs::file_time_type time;
+        bool               hasMeshes;
+      };
+      // 一覧とアイコンから毎フレーム聞かれるので、更新時刻が同じ間は読み直さない
+      static std::unordered_map<std::wstring, Entry> cache;
+
+      std::error_code          ec;
+      const fs::file_time_type time = fs::last_write_time(path, ec);
+      if (ec) {
+        return true;
+      }
+      const std::wstring key = path.generic_wstring();
+      if (const auto it = cache.find(key); it != cache.end() && it->second.time == time) {
+        return it->second.hasMeshes;
+      }
+
+      // ponytail: バッファーを埋め込んだ大きい .gltf は、最初の 1 回の読みが重い。一覧が詰まるなら、SAX で meshes のキーだけ見る
+      std::ifstream file(path, std::ios::binary);
+      std::string   text;
+      if (path.extension() == L".glb") {
+        // GLB は 12 バイトのヘッダーの後に、JSON のチャンク（長さ・種類・中身）が続く
+        constexpr uint32_t kGlbMagic  = 0x46546C67;  // "glTF"
+        constexpr uint32_t kJsonChunk = 0x4E4F534A;  // "JSON"
+        uint32_t           header[5]  = {};
+        file.read(reinterpret_cast<char*>(header), sizeof(header));
+        if (!file || header[0] != kGlbMagic || header[4] != kJsonChunk || header[3] > fs::file_size(path, ec)) {
+          return true;
+        }
+        text.resize(header[3]);
+        file.read(text.data(), static_cast<std::streamsize>(text.size()));
+      } else {
+        text.assign(std::istreambuf_iterator<char>(file), {});
+      }
+      const nlohmann::json document = nlohmann::json::parse(text, nullptr, false);
+      // 書き出しの途中かもしれないので、読めなかった結果は覚えない
+      if (!document.is_object()) {
+        return true;
+      }
+      const auto meshes    = document.find("meshes");
+      const bool hasMeshes = meshes != document.end() && !meshes->empty();
+      cache[key]           = { time, hasMeshes };
+      return hasMeshes;
+    }
+
+    bool IsGltf(const fs::path& path) {
+      return path.extension() == L".gltf" || path.extension() == L".glb";
+    }
+
+    bool IsModelFile(const fs::path& path) {
+      return !IsGltf(path) || GltfHasMeshes(path);
+    }
+
+    bool IsAnimationOnlyFile(const fs::path& path) {
+      return IsGltf(path) && !GltfHasMeshes(path);
+    }
+
     // フォルダは TakoFramework が TextureManager・Audio に渡すもの、ModelBasic・MaterialLibrary・Prefab・BaseScene・EmitterManager・PostEffectManager が読むものと同じ。
     // Texture の resources/Model/ は、モデルの隣に置いた画像（値は TextureManager::GetFilePath がそのまま読むパス）
+    // ModelAnimation は、モデルの隣に置いたアニメーションだけの glTF（値は Model::SetAnimationFiles に渡すパス）
     const AssetKind kAssetKinds[] = {
       { "Texture",           { { "resources/Texture/" }, { "EngineResources/", true }, { "resources/Model/", true } }, kImageExtensions, true },
       { "Cubemap",           { { "resources/Texture/" }, { "EngineResources/", true } }, { ".dds" }, true },
-      { "Model",             { { "resources/Model/" }, { "EngineResources/Model/", true } }, { ".gltf", ".glb", ".obj", ".fbx" }, true },
+      { "Model",             { { "resources/Model/" }, { "EngineResources/Model/", true } }, { ".gltf", ".glb", ".obj", ".fbx" }, true, IsModelFile },
+      { "ModelAnimation",    { { "resources/Model/" } }, { ".gltf", ".glb" }, true, IsAnimationOnlyFile },
       { "Material",          { { "resources/Materials/" } }, { ".mat.json" } },
       { "Scene",             { { "resources/Json/Scenes/" } }, { ".scene.json" } },
       { "Prefab",            { { "resources/Json/Prefabs/" } }, { ".prefab.json" } },
@@ -230,6 +301,7 @@ namespace Tako {
     // 種類ごとのアイコン（ImGuiManager::kLargeIcons にある字）。上から順に比べ、最初に合った種類を使う
     constexpr std::pair<std::string_view, const char*> kKindIcons[] = {
       { "Model",             ICON_FA_CUBE },
+      { "ModelAnimation",    ICON_FA_PERSON_RUNNING },
       { "Material",          ICON_FA_PALETTE },
       { "Scene",             ICON_FA_MOUNTAIN_SUN },
       { "Prefab",            ICON_FA_CUBES },
@@ -424,6 +496,36 @@ namespace Tako {
     OpenSourceFile(path);
   }
 
+  void RunAssetFilterSelfTest() {
+    const fs::path root = fs::temp_directory_path() / "TakoAssetFilterSelfTest";
+    fs::create_directories(root);
+    const auto write = [&](const char* name, std::string_view json, bool isGlb) {
+      std::ofstream file(root / name, std::ios::binary);
+      if (isGlb) {
+        const uint32_t header[5] = { 0x46546C67, 2, static_cast<uint32_t>(sizeof(header) + json.size()), static_cast<uint32_t>(json.size()), 0x4E4F534A };
+        file.write(reinterpret_cast<const char*>(header), sizeof(header));
+      }
+      file << json;
+      return root / name;
+    };
+    // "meshes" という名前のノードがあっても、メッシュありにはしない
+    constexpr std::string_view kModel     = R"({"asset":{"version":"2.0"},"meshes":[{"primitives":[]}]})";
+    constexpr std::string_view kAnimation = R"({"asset":{"version":"2.0"},"nodes":[{"name":"meshes"}],"animations":[{}]})";
+
+    [[maybe_unused]] const bool isModelGltf     = GltfHasMeshes(write("model.gltf", kModel, false));
+    [[maybe_unused]] const bool isAnimationGltf = !GltfHasMeshes(write("animation.gltf", kAnimation, false));
+    [[maybe_unused]] const bool isModelGlb      = GltfHasMeshes(write("model.glb", kModel, true));
+    [[maybe_unused]] const bool isAnimationGlb  = !GltfHasMeshes(write("animation.glb", kAnimation, true));
+    // 読めないファイルはモデルの扱い（今までどおり Model の一覧に出る）
+    [[maybe_unused]] const bool isBrokenModel   = GltfHasMeshes(write("broken.gltf", "{", false)) && GltfHasMeshes(write("broken.glb", "glTF", false));
+    assert(isModelGltf && isAnimationGltf && isModelGlb && isAnimationGlb && isBrokenModel);
+    assert(IsModelFile("model.obj") && !IsAnimationOnlyFile("model.obj"));
+    assert(IsModelFile(root / "model.glb") && IsAnimationOnlyFile(root / "animation.glb"));
+
+    std::error_code ec;
+    fs::remove_all(root, ec);
+  }
+
   std::optional<std::string> ToAssetValue(std::string_view kindName, const std::filesystem::path& path) {
     const AssetKind* kind = FindAssetKind(kindName);
     if (!kind) {
@@ -442,6 +544,9 @@ namespace Tako {
     for (const AssetRoot& root : kind->roots) {
       if (!generic.starts_with(root.dir)) {
         continue;
+      }
+      if (kind->accepts && !kind->accepts(path)) {
+        return std::nullopt;
       }
       std::string value = root.keepDir ? generic : generic.substr(root.dir.size());
       if (!kind->keepExtension) {

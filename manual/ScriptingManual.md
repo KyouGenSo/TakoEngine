@@ -1106,6 +1106,10 @@ bool ScoreCounter::DrawCustomImGui() {
 
 Animator・Light・Sky Box には、スクリプトから呼ぶ関数はありません。値は Inspector で決めます。
 
+Animator の Animation Files には、アニメーションだけの glTF（メッシュの無い `.gltf` / `.glb`。`resources/Model/` の下に置く）を並べます。骨の名前がモデルと同じファイルを使います。Animation の欄には、モデルに入っているアニメーションと Animation Files のアニメーションが並び、選んだ物が流れます。Animation Files のアニメーションの名前はファイル名です（`Run.gltf` なら `Run`。1 つのファイルに複数入っているときは、中の名前）。
+
+スクリプトから切り替えるときは、Mesh の `GetObject3d()->GetModel()->SetAnimation("Run")` を呼びます（ヘッダーは `Model.h`。2 つ目の引数に秒を渡すと、その時間をかけて前のポーズからつなぎます）。Animation Files の名前は `BeginPlay` から使えます（`Awake` では、まだ使えないことがあります）。
+
 ### Mesh
 
 | 関数 | 意味 |
