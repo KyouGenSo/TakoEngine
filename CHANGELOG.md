@@ -7,6 +7,7 @@
 - 半透明（Queue が 3000 以上）の描画物のピクセルシェーダーは、`Texture2D<float> gDepthTexture` を宣言すると、不透明までを描いたシーンの深度を読める（Unity URP の Depth Texture に当たる）。奥の物までの距離を使って、物との境目を滑らかに消す表現などに使う
 - モデルと同じフォルダーに置いた画像を、そのモデルのテクスチャとして読むようにした（Blender から `resources/Model/` の下へ書き出すだけで使える。無ければ、今までどおり `resources/Texture/` から探す）。Assets の窓でも `resources/Model/` の下の画像をテクスチャとして扱い、Material や Rendering の欄へドロップできる
 - Animator コンポーネントに Animation Files の欄を追加。アニメーションだけの glTF（メッシュの無い `.gltf` / `.glb`）を `resources/Model/` の下に置いて並べると、そのモデルのアニメーションとして使える（名前はファイル名。`Run.gltf` なら `Run`）
+- Animator コンポーネントに、スクリプトから呼ぶ関数を追加。スケルタルアニメーションは `PlayAnimation("Run", 0.2f)`、Animation Editor のクリップは `PlayClip("HitFlash")` で流せる（ループ・速度・一時停止・終わったかの関数もある。マニュアルの 15 章の Animator）
 - Animator のスケルタルアニメーションの欄を、名前の入力から一覧（Animation）に変えた。その下に、確認用の一時停止・再生位置・速度・ループの欄がある（シーンには保存されない）
 
 ## [2.1.6] - 2026-11-30

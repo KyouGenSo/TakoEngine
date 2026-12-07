@@ -1104,11 +1104,7 @@ bool ScoreCounter::DrawCustomImGui() {
 | Behavior Tree | `BehaviorTreeComponent` | Actor をビヘイビアツリーで動かす |
 | Script | `ScriptComponent` | スクリプトを 1 つ入れる |
 
-Animator・Light・Sky Box には、スクリプトから呼ぶ関数はありません。値は Inspector で決めます。
-
-Animator の Animation Files には、アニメーションだけの glTF（メッシュの無い `.gltf` / `.glb`。`resources/Model/` の下に置く）を並べます。骨の名前がモデルと同じファイルを使います。Animation の欄には、モデルに入っているアニメーションと Animation Files のアニメーションが並び、選んだ物が流れます。Animation Files のアニメーションの名前はファイル名です（`Run.gltf` なら `Run`。1 つのファイルに複数入っているときは、中の名前）。
-
-スクリプトから切り替えるときは、Mesh の `GetObject3d()->GetModel()->SetAnimation("Run")` を呼びます（ヘッダーは `Model.h`。2 つ目の引数に秒を渡すと、その時間をかけて前のポーズからつなぎます）。Animation Files の名前は `BeginPlay` から使えます（`Awake` では、まだ使えないことがあります）。
+Light・Sky Box には、スクリプトから呼ぶ関数はありません。値は Inspector で決めます。
 
 ### Mesh
 
@@ -1141,7 +1137,6 @@ Animator の Animation Files には、アニメーションだけの glTF（メ�
 | `SetTexture(fileName)` | テクスチャを差し替える。空の文字列で、元に戻す |
 | `SetMeshVisible(name, visible)`、`GetMeshNames()` | モデルの中のメッシュを、名前で出す・隠す |
 | `GetWorldMatrix()` | ワールド行列 |
-| `GetAnimator()` | このモデルを動かす `Tako::AnimationPlayer`（関数は [UI Layout](#ui-layout) の表） |
 
 ### Collider
 
@@ -1202,6 +1197,43 @@ Animator の Animation Files には、アニメーションだけの glTF（メ�
 | `SetMotor(speed, maxTorque)` | Hinge のモーター（`speed` はラジアン / 秒。`maxTorque` が 0 なら止める）。つなぎ直さない |
 
 - `SetMotor` の他は、Play 中に呼ぶと、今の位置でつなぎ直します
+
+### Animator
+
+同じ Actor の Mesh のモデルを動かします。スケルタルアニメーション（モデルの骨の動き）と、Animation Editor で作ったクリップの 2 つを扱います。Mesh の無い Actor では、どの関数も何もしません（読む関数は `false`・0・空を返します）。
+
+Animation Files には、アニメーションだけの glTF（メッシュの無い `.gltf` / `.glb`。`resources/Model/` の下に置く）を並べます。骨の名前がモデルと同じファイルを使います。Animation の欄には、モデルに入っているアニメーションと Animation Files のアニメーションが並び、選んだ物が最初に流れます。Animation Files のアニメーションの名前はファイル名です（`Run.gltf` なら `Run`。1 つのファイルに複数入っているときは、中の名前）。
+
+| 関数 | 意味 |
+|---|---|
+| `PlayAnimation(name, transitionSeconds = 0)` | スケルタルアニメーションを、名前で切り替える。秒を渡すと、その時間をかけて前のポーズからつなぐ（同じ名前を流している間は、何もしない）。秒なしは、すぐ頭から流す。`Awake` からも呼べる |
+| `GetCurrentAnimation()`、`GetAnimationNames()` | 今流れている名前と、使える名前の一覧 |
+| `SetAnimationLoop(name, loop)`、`IsAnimationLooping(name)` | ループさせるか。既定はループ。シーンには保存されないので、スクリプトで決める |
+| `IsAnimationFinished()` | ループしないアニメーションが、最後まで流れたら `true` |
+| `SetAnimationSpeed(speed)`、`GetAnimationSpeed()` | スケルタルアニメーションの速さの倍率 |
+| `SetAnimationPaused(paused)`、`IsAnimationPaused()` | スケルタルアニメーションの一時停止 |
+| `SetAnimationTime(seconds)`、`GetAnimationTime()`、`GetAnimationDuration()` | 今のスケルタルアニメーションの再生位置と長さ（秒） |
+| `PlayClip(clip, options = {})` | クリップを、モデルに最初から再生する。`options` には、始めるまでの秒（`delay`）と速さ（`speed`）を書ける（`{ .speed = 2.0f }`） |
+| `StopClip(clip)`、`StopAllClips()` | クリップを止める |
+| `IsClipPlaying(clip)` | クリップを再生中なら `true` |
+
+```cpp
+    Tako::AnimatorComponent* animator = GetOwner()->GetComponent<Tako::AnimatorComponent>();
+    if (!animator) {
+        return;
+    }
+    // モデルに入っているアニメーションか、Animation Files のファイル名で切り替える
+    animator->PlayAnimation("Idle");
+    // 0.2 秒かけて、前のポーズからつなぐ
+    animator->PlayAnimation("Run", 0.2f);
+    // 1 回だけ流す物は、ループを外す。終わったかは、Tick などで調べる
+    animator->SetAnimationLoop("Attack", false);
+    if (animator->IsAnimationFinished()) {
+        animator->PlayAnimation("Idle", 0.2f);
+    }
+    // Animation Editor で作ったクリップを、モデルに再生する
+    animator->PlayClip("HitFlash");
+```
 
 ### Audio Source
 

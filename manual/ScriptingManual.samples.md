@@ -849,6 +849,7 @@ public: //メンバー関数
 
 private: //非公開関数
     void UseMesh();
+    void UseAnimator();
     void UseCollider();
     void UseAudio();
     void UseParticle();
@@ -868,6 +869,7 @@ private: //非公開関数
 // Script/ComponentSamples.cpp
 #include "ComponentSamples.h"
 #include "Actor.h"
+#include "AnimatorComponent.h"
 #include "AudioSourceComponent.h"
 #include "BaseScene.h"
 #include "BehaviorTree.h"
@@ -895,6 +897,7 @@ private: //非公開関数
 
 void ComponentSamples::BeginPlay() {
     UseMesh();
+    UseAnimator();
     UseCollider();
     UseAudio();
     UseParticle();
@@ -919,6 +922,24 @@ void ComponentSamples::UseMesh() {
     if (Tako::Object3d* object = mesh->GetObject3d()) {
         object->SetMaterialColor(Tako::Color(1.0f, 0.3f, 0.3f));
     }
+}
+
+void ComponentSamples::UseAnimator() {
+    Tako::AnimatorComponent* animator = GetOwner()->GetComponent<Tako::AnimatorComponent>();
+    if (!animator) {
+        return;
+    }
+    // モデルに入っているアニメーションか、Animation Files のファイル名で切り替える
+    animator->PlayAnimation("Idle");
+    // 0.2 秒かけて、前のポーズからつなぐ
+    animator->PlayAnimation("Run", 0.2f);
+    // 1 回だけ流す物は、ループを外す。終わったかは、Tick などで調べる
+    animator->SetAnimationLoop("Attack", false);
+    if (animator->IsAnimationFinished()) {
+        animator->PlayAnimation("Idle", 0.2f);
+    }
+    // Animation Editor で作ったクリップを、モデルに再生する
+    animator->PlayClip("HitFlash");
 }
 
 void ComponentSamples::UseCollider() {

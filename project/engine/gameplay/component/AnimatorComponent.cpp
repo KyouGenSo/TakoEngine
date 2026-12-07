@@ -34,17 +34,14 @@ namespace Tako {
 
   void AnimatorComponent::BeginPlay()
   {
-    Object3d* target = FindTarget(*GetOwner());
-    if (target && playOnStart_ && !clip_.empty()) {
-      target->GetAnimator().Play(clip_, "", { .speed = speed_ });
+    if (playOnStart_ && !clip_.empty()) {
+      PlayClip(clip_, { .speed = speed_ });
     }
   }
 
   void AnimatorComponent::EndPlay()
   {
-    if (Object3d* target = FindTarget(*GetOwner())) {
-      target->GetAnimator().StopAll();
-    }
+    StopAllClips();
   }
 
   void AnimatorComponent::Draw()
@@ -72,6 +69,127 @@ namespace Tako {
       appliedSkeletal_ = skeletalAnimation_;
     }
     appliedModel_ = model;
+  }
+
+  void AnimatorComponent::PlayAnimation(const std::string& name, float transitionSeconds)
+  {
+    // Animation Files の名前を使えるように先に渡す。ここで済ませておけば、後の Awake や Draw が最初のアニメーションに戻さない
+    ApplySkeletalAnimation();
+    Model* model = FindModel(*GetOwner());
+    if (!model) {
+      return;
+    }
+    if (transitionSeconds > 0.0f) {
+      model->SetAnimation(name, transitionSeconds);
+    } else {
+      model->SetAnimation(name);
+    }
+  }
+
+  void AnimatorComponent::PlayClip(const std::string& clip, const AnimationPlayer::PlayOptions& options)
+  {
+    if (Object3d* target = FindTarget(*GetOwner())) {
+      target->GetAnimator().Play(clip, "", options);
+    }
+  }
+
+  void AnimatorComponent::StopClip(const std::string& clip)
+  {
+    if (Object3d* target = FindTarget(*GetOwner())) {
+      target->GetAnimator().Stop(clip);
+    }
+  }
+
+  void AnimatorComponent::StopAllClips()
+  {
+    if (Object3d* target = FindTarget(*GetOwner())) {
+      target->GetAnimator().StopAll();
+    }
+  }
+
+  void AnimatorComponent::SetAnimationLoop(const std::string& name, bool loop)
+  {
+    // モデルは無い名前の設定を捨てるので、Animation Files の名前にも効くように先に渡す
+    ApplySkeletalAnimation();
+    if (Model* model = FindModel(*GetOwner())) {
+      model->SetAnimationLoop(name, loop);
+    }
+  }
+
+  void AnimatorComponent::SetAnimationSpeed(float speed)
+  {
+    if (Model* model = FindModel(*GetOwner())) {
+      model->SetAnimationSpeed(speed);
+    }
+  }
+
+  void AnimatorComponent::SetAnimationPaused(bool paused)
+  {
+    if (Model* model = FindModel(*GetOwner())) {
+      paused ? model->PauseAnimation() : model->ResumeAnimation();
+    }
+  }
+
+  void AnimatorComponent::SetAnimationTime(float seconds)
+  {
+    if (Model* model = FindModel(*GetOwner())) {
+      model->SetAnimationTime(seconds);
+    }
+  }
+
+  const std::string& AnimatorComponent::GetCurrentAnimation() const
+  {
+    static const std::string kNone;
+    const Model*             model = FindModel(*GetOwner());
+    return model ? model->GetCurrentAnimationName() : kNone;
+  }
+
+  std::vector<std::string> AnimatorComponent::GetAnimationNames() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model ? model->GetAnimationNames() : std::vector<std::string>();
+  }
+
+  bool AnimatorComponent::IsAnimationFinished() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model && model->IsAnimationFinished(model->GetCurrentAnimationName());
+  }
+
+  bool AnimatorComponent::IsAnimationLooping(const std::string& name) const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model && model->IsAnimationLooping(name);
+  }
+
+  float AnimatorComponent::GetAnimationSpeed() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model ? model->GetAnimationSpeed() : 0.0f;
+  }
+
+  bool AnimatorComponent::IsAnimationPaused() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model && model->IsAnimationPaused();
+  }
+
+  float AnimatorComponent::GetAnimationTime() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model ? model->GetAnimationTime() : 0.0f;
+  }
+
+  float AnimatorComponent::GetAnimationDuration() const
+  {
+    const Model* model = FindModel(*GetOwner());
+    return model ? model->GetAnimationDuration() : 0.0f;
+  }
+
+  bool AnimatorComponent::IsClipPlaying(const std::string& clip) const
+  {
+    Object3d* target = FindTarget(*GetOwner());
+    return target && target->GetAnimator().IsPlaying(clip);
   }
 
 #ifdef TAKO_EDITOR
@@ -102,22 +220,26 @@ namespace Tako {
     ImGui::SeparatorText("Preview (not saved)");
     // 上の Animation Clip の Speed と ID が重ならないようにする
     ImGui::PushID("Preview");
-    bool isPaused = model->IsAnimationPaused();
+    // スクリプトが PlayAnimation で切り替えると、上の Animation の欄（最初のアニメーション）と違う物が流れる
+    const std::string current = GetCurrentAnimation();
+    UI::Label("Playing");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(current.c_str());
+    bool isPaused = IsAnimationPaused();
     if (UI::Checkbox("Pause", &isPaused)) {
-      isPaused ? model->PauseAnimation() : model->ResumeAnimation();
+      SetAnimationPaused(isPaused);
     }
-    float time = model->GetAnimationTime();
-    if (UI::SliderFloat("Time", &time, 0.0f, model->GetAnimationDuration(), "%.2f s")) {
-      model->SetAnimationTime(time);
+    float time = GetAnimationTime();
+    if (UI::SliderFloat("Time", &time, 0.0f, GetAnimationDuration(), "%.2f s")) {
+      SetAnimationTime(time);
     }
-    float speed = model->GetAnimationSpeed();
+    float speed = GetAnimationSpeed();
     if (UI::SliderFloat("Speed", &speed, 0.0f, 2.0f, "%.2f")) {
-      model->SetAnimationSpeed(speed);
+      SetAnimationSpeed(speed);
     }
-    const std::string current   = model->GetCurrentAnimationName();
-    bool              isLooping = model->IsAnimationLooping(current);
+    bool isLooping = IsAnimationLooping(current);
     if (UI::Checkbox("Loop", &isLooping)) {
-      model->SetAnimationLoop(current, isLooping);
+      SetAnimationLoop(current, isLooping);
     }
     ImGui::PopID();
     return changed;
