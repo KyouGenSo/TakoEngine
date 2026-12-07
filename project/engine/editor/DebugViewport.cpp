@@ -147,16 +147,19 @@ namespace Tako {
         viewport_->DrawImGuiImage(!isGizmoHot_);
         // 画像は押した瞬間にアクティブになり、その間 IsWindowHovered は false を返す。画像そのものの上に居るかで判定する
         const bool   isImageHovered = ImGui::IsItemHovered();
+        // 画像を押したままの間（カメラ操作のドラッグ）にボタンを外すと、ドラッグが切れる
+        const bool   isDraggingImage = ImGui::IsItemActive();
         const ImVec2 imageMin = ImGui::GetItemRectMin();
         const ImVec2 imageMax = ImGui::GetItemRectMax();
         inputCaptured = isGizmoHot_ || cameraController_.HandleImGuiInput();
         const bool wasGizmoHot = isGizmoHot_;
-        isGizmoHot_ = sceneEditor_->DrawGizmo(*camera_, imageMin, imageMax);
+        const bool isOverGizmo = sceneEditor_->DrawGizmo(*camera_, imageMin, imageMax);
+        isGizmoHot_ = isOverGizmo && !isDraggingImage;
 
         // 左クリックで選ぶ（ギズモを掴むクリックと、Alt + 左ドラッグの回転は除く）。F で選んだ Actor へ寄せる
         const ImGuiIO& io = ImGui::GetIO();
         if (isImageHovered) {
-          if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt && !wasGizmoHot && !isGizmoHot_) {
+          if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt && !wasGizmoHot && !isOverGizmo) {
             sceneEditor_->PickActor(*camera_, imageMin, imageMax);
           }
           Vector3 focus;

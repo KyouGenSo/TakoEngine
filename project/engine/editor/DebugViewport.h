@@ -78,7 +78,7 @@ namespace Tako {
     bool                             showGrid_           = true;
     bool                             showGameCamera_     = true;   ///< ゲームカメラの視錐台を表示
     bool                             cullWithGameCamera_ = false;  ///< ゲームカメラの視錐台でカリングして描く（本編で描かれない物が、この視点でも消える）
-    bool                             isGizmoHot_         = false;  ///< 前のフレームでギズモの上にカーソルがあった・掴んでいた
+    bool                             isGizmoHot_         = false;  ///< 前のフレームでギズモの上にカーソルがあった・掴んでいた（画像をドラッグ中は false）
   };
 
 } // namespace Tako
