@@ -60,6 +60,7 @@ namespace Tako {
       { Window::UIEditor,              "UI Editor" },
       { Window::CameraAnimationEditor, "Camera Animation Editor" },
       { Window::AnimationEditor,       "Animation Editor" },
+      { Window::BehaviorTreeEditor,    "Behavior Tree Editor" },
       { Window::InputDebug,            "Input Debug" },
       { Window::CollisionDebug,        "Collision Debug" },
     };

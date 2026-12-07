@@ -195,12 +195,8 @@ namespace Tako {
     SetAssetOpener("PostEffectProfile", opener(Window::PostEffect, WindowTitle::kPostEffectEditor,[](const std::string& name) { PostEffectManager::GetInstance()->LoadProfile(name); }));
     SetAssetOpener("Prefab", opener(Window::SceneHierarchy, WindowTitle::kSceneHierarchy, [this](const std::string& name) { sceneEditor_.RequestSpawn(name); }));
     SetAssetOpener("Scene", [this](const std::string& name) { RequestSceneChange(name); });
-    SetAssetOpener("BehaviorTree", [this](const std::string& name) {
-      behaviorTreeEditor_.SetVisible(true);
-      focusRequest_ = WindowTitle::kBehaviorTreeEditor;
-      // 未保存の変更があれば、エディタが確認を出してから切り替える
-      behaviorTreeEditor_.SwitchTree(name);
-    });
+    // 未保存の変更があれば、エディタが確認を出してから切り替える
+    SetAssetOpener("BehaviorTree", opener(Window::BehaviorTreeEditor, WindowTitle::kBehaviorTreeEditor, [this](const std::string& name) { behaviorTreeEditor_.SwitchTree(name); }));
   }
 
   void DebugUIManager::Finalize() {
@@ -344,7 +340,10 @@ namespace Tako {
     uiLayoutEditor_.Draw();
     cameraAnimationEditor_.Draw();
     isPreviewInputCaptured_ |= animationEditor_.Draw();
+    // エディタは自分の表示フラグを持つので、描く前後で写す（× で閉じたのを拾う）
+    behaviorTreeEditor_.SetVisible(WindowFlag(Window::BehaviorTreeEditor));
     behaviorTreeEditor_.Update();
+    WindowFlag(Window::BehaviorTreeEditor) = behaviorTreeEditor_.IsVisible();
     isPreviewInputCaptured_ |= materialEditor_.Draw();
     shaderEditor_.Draw();
     renderPipelineWindow_.Draw();
@@ -554,9 +553,7 @@ namespace Tako {
         ImGui::MenuItem(WindowTitle::kUIEditor, nullptr, &WindowFlag(Window::UIEditor));
         ImGui::MenuItem(WindowTitle::kCameraAnimationEditor, nullptr, &WindowFlag(Window::CameraAnimationEditor));
         ImGui::MenuItem(WindowTitle::kAnimationEditor, nullptr, &WindowFlag(Window::AnimationEditor));
-        if (ImGui::MenuItem(WindowTitle::kBehaviorTreeEditor, nullptr, behaviorTreeEditor_.IsVisible())) {
-          behaviorTreeEditor_.SetVisible(!behaviorTreeEditor_.IsVisible());
-        }
+        ImGui::MenuItem(WindowTitle::kBehaviorTreeEditor, nullptr, &WindowFlag(Window::BehaviorTreeEditor));
         ImGui::SeparatorText("Debug Windows");
         ImGui::MenuItem(WindowTitle::kInputDebug, nullptr, &WindowFlag(Window::InputDebug));
         ImGui::MenuItem(WindowTitle::kCollisionDebug, nullptr, &WindowFlag(Window::CollisionDebug));

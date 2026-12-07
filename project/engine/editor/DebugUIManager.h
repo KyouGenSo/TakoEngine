@@ -68,6 +68,7 @@ namespace Tako {
       UIEditor,
       CameraAnimationEditor,
       AnimationEditor,
+      BehaviorTreeEditor,
       MaterialEditor,
       ShaderEditor,
       RenderPipeline,
