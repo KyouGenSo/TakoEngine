@@ -357,6 +357,8 @@ enum と構造体は、次のように書きます（スクリプトのクラス
 | `Font` | フォント |
 | `Script` | スクリプトの型名 |
 
+`Texture` の値は、`resources/Texture/` からの相対パスです。モデルと同じフォルダーに置いた画像は、`resources/Model/` から始まるパスになります（例：`resources/Model/Hero/Hero_BaseColor.png`）。
+
 ### 5.5 Actor を指す
 
 他の Actor を指すには、ポインタではなく `Tako::ActorRef` を使います。Actor の ID で保存されるので、シーンを開き直しても同じ相手を指します。

@@ -31,13 +31,9 @@ namespace Tako {
 
     using LogType = DebugUIManager::LogType;
 
-    /// <summary>
-    /// TextureManager::LoadTexture と同じパス解決規則でファイルの存在を確認する
-    /// </summary>
     bool TextureFileExists(const std::string& name)
     {
-      const std::string path = name.starts_with("EngineResources/") ? name : "resources/Texture/" + name;
-      return std::filesystem::exists(path);
+      return std::filesystem::exists(TextureManager::GetInstance()->GetFilePath(name));
     }
 
     // JSON の type フィールド用。enum PrimitiveType および Type コンボの並びと一致させること

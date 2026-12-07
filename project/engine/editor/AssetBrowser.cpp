@@ -64,9 +64,10 @@ namespace Tako {
     // TextureManager は小文字 ".dds" 以外を WIC で読むので、拡張子は大文字小文字を区別して比べる
     const std::vector<std::string_view> kImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".dds" };
 
-    // フォルダは TakoFramework が TextureManager・Audio に渡すもの、ModelBasic・MaterialLibrary・Prefab・BaseScene・EmitterManager・PostEffectManager が読むものと同じ
+    // フォルダは TakoFramework が TextureManager・Audio に渡すもの、ModelBasic・MaterialLibrary・Prefab・BaseScene・EmitterManager・PostEffectManager が読むものと同じ。
+    // Texture の resources/Model/ は、モデルの隣に置いた画像（値は TextureManager::GetFilePath がそのまま読むパス）
     const AssetKind kAssetKinds[] = {
-      { "Texture",           { { "resources/Texture/" }, { "EngineResources/", true } }, kImageExtensions, true },
+      { "Texture",           { { "resources/Texture/" }, { "EngineResources/", true }, { "resources/Model/", true } }, kImageExtensions, true },
       { "Cubemap",           { { "resources/Texture/" }, { "EngineResources/", true } }, { ".dds" }, true },
       { "Model",             { { "resources/Model/" }, { "EngineResources/Model/", true } }, { ".gltf", ".glb", ".obj", ".fbx" }, true },
       { "Material",          { { "resources/Materials/" } }, { ".mat.json" } },

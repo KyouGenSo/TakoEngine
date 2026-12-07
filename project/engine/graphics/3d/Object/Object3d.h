@@ -196,7 +196,7 @@ public: // メンバー関数
   /// <summary>
   /// 通常テクスチャ（"gTexture"）を差し替える
   /// </summary>
-  /// <param name="fileName">"resources/Texture/" 相対名、または "EngineResources/" プレフィックス付きパス（空で上書きを外す）</param>
+  /// <param name="fileName">"resources/Texture/" 相対名、または "EngineResources/"・"resources/" で始まるパス（空で上書きを外す）</param>
   void SetTexture(const std::string& fileName);
 
   /// <summary>

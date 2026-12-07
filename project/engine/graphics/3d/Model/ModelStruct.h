@@ -48,7 +48,7 @@ namespace Tako {
   /// マテリアルに関連付けられたテクスチャ情報
   /// </summary>
   struct TextureData {
-    std::string texturePath;   ///< テクスチャファイルのパス
+    std::string texturePath;   ///< TextureManager のキー（テクスチャが無ければ空）
     uint32_t    textureIndex;  ///< TextureManager でのインデックス
     Color       baseColor;     ///< 基本色（テクスチャと乗算される）
   };

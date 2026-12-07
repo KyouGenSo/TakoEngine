@@ -102,7 +102,7 @@ namespace Tako {
     /// <summary>
     /// 通常テクスチャを差し替える（未ロードなら TextureManager 経由でロード）
     /// </summary>
-    /// <param name="fileName">"resources/Texture/" 相対名、または "EngineResources/" プレフィックス付きパス</param>
+    /// <param name="fileName">"resources/Texture/" 相対名、または "EngineResources/"・"resources/" で始まるパス</param>
     void SetTexture(const std::string& fileName);
 
     /// <summary>

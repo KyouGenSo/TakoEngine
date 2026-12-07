@@ -9,6 +9,7 @@
 #include "ColorFunc.h"
 #include "ShadowRenderer.h"
 #include "FrameTimer.h"
+#include "StringUtility.h"
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -83,6 +85,56 @@ namespace Tako {
     {
       item.boundsCenter = Mat4x4::Transform(world, (local.min + local.max) * 0.5f);
       item.boundsRadius = (local.max - local.min).Length() * 0.5f * MaxStretch(world);
+    }
+
+    /// <summary>
+    /// URI の %XX を元の文字に戻す
+    /// </summary>
+    std::string DecodeUri(const std::string& uri)
+    {
+      std::string decoded;
+      decoded.reserve(uri.size());
+      for (size_t i = 0; i < uri.size(); ++i) {
+        if (uri[i] == '%' && i + 2 < uri.size()) {
+          unsigned int byte = 0;
+          const char*  last = uri.data() + i + 3;
+          if (std::from_chars(uri.data() + i + 1, last, byte, 16).ptr == last) {
+            decoded.push_back(static_cast<char>(byte));
+            i += 2;
+            continue;
+          }
+        }
+        decoded.push_back(uri[i]);
+      }
+      return decoded;
+    }
+
+    /// <summary>
+    /// モデルのファイルに書かれた画像のパスを TextureManager のキーにする。モデルの隣を先に探し、無ければ resources/Texture/ からの名前として返す
+    /// </summary>
+    std::string ResolveTextureKey(const std::filesystem::path& modelDirectory, const std::string& written)
+    {
+      namespace fs = std::filesystem;
+
+      // 絶対パスは書き出した PC の場所なので、ファイル名だけを使う
+      const auto toRelative = [](const std::string& name) {
+        const fs::path path = StringUtility::ConvertString(name);
+        return path.is_absolute() ? path.filename() : path;
+      };
+
+      // glTF の画像のパスは URI で、空白や日本語が %XX になっている（Assimp は元に戻さない）
+      for (const std::string& name : { written, DecodeUri(written) }) {
+        const fs::path  beside = (modelDirectory / toRelative(name)).lexically_normal();
+        std::error_code ec;
+        if (!fs::is_regular_file(beside, ec)) {
+          continue;
+        }
+        // resources/Texture/ の中を指していれば、そこからの名前に揃える（同じ画像のキーを 1 つにする）
+        const std::string  key        = StringUtility::ConvertString(beside.generic_wstring());
+        const std::string& textureDir = TextureManager::GetInstance()->GetDirectoryPath();
+        return key.starts_with(textureDir) ? key.substr(textureDir.size()) : key;
+      }
+      return StringUtility::ConvertString(toRelative(written).generic_wstring());
     }
 
   } // namespace
@@ -251,6 +303,7 @@ namespace Tako {
   {
     Assimp::Importer importer;
     std::string filePath = directoryPath + "/" + fileName;
+    const std::filesystem::path modelDirectory = std::filesystem::path(StringUtility::ConvertString(filePath)).parent_path();
 
     const aiScene* scene = importer.ReadFile(filePath.c_str(),
       aiProcess_FlipWindingOrder |
@@ -390,7 +443,7 @@ namespace Tako {
         if (material->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
           aiString texturePath;
           material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
-          textureData.texturePath = texturePath.C_Str();
+          textureData.texturePath = ResolveTextureKey(modelDirectory, texturePath.C_Str());
 
           if (textureCache_.find(textureData.texturePath) == textureCache_.end()) {
             TextureManager::GetInstance()->LoadTexture(textureData.texturePath);

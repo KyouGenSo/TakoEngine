@@ -163,7 +163,7 @@ namespace Tako {
     const std::string& GetDirectoryPath() const { return directoryPath_; }
 
     /// <summary>
-    /// LoadTexture に渡すキーから実ファイルのパスを求める（EngineResources/ 始まりはそのまま、それ以外はテクスチャディレクトリ基準）
+    /// LoadTexture に渡すキーから実ファイルのパスを求める（EngineResources/・resources/ 始まりはそのまま、それ以外はテクスチャディレクトリ基準）
     /// </summary>
     /// <param name="fileName">テクスチャのキー</param>
     /// <returns>作業ディレクトリ基準のファイルパス</returns>

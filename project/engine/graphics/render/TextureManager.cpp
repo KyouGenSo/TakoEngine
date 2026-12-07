@@ -112,8 +112,8 @@ namespace Tako {
 
   std::string TextureManager::GetFilePath(const std::string& fileName) const
   {
-    // エンジン用テクスチャは directoryPath_ を経由せず直接読む
-    return fileName.starts_with("EngineResources/") ? fileName : (directoryPath_ + fileName);
+    // "EngineResources/"・"resources/" で始まるキーは、作業ディレクトリからのパスそのもの（後者はモデルの隣に置いた画像）
+    return fileName.starts_with("EngineResources/") || fileName.starts_with("resources/") ? fileName : (directoryPath_ + fileName);
   }
 
   void TextureManager::EndFrame()
