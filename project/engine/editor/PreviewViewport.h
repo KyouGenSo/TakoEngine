@@ -47,6 +47,11 @@ namespace Tako {
     void CaptureOpaqueTexture();
 
     /// <summary>
+    /// BeginPass〜EndPass の間に呼ぶ。ここまで描いた深度を写し、以降の描画物へ gDepthTexture として渡す（EndPass で外す）
+    /// </summary>
+    void CaptureDepthTexture();
+
+    /// <summary>
     /// stack があれば掛け、トーンマップ（本編の設定）してプレビューの RT へ書き、ImGui がサンプルするため PIXEL_SHADER_RESOURCE へ遷移する。
     /// RT/ビューポートの復帰は後段パスに任せる
     /// </summary>
@@ -75,6 +80,7 @@ namespace Tako {
     RenderTexture               color_;                    ///< ImGui に表示する RT
     RenderTexture*              sceneTarget_   = nullptr;  ///< BeginPass〜EndPass の描画先（トーンマップ前の一時 RT）
     RenderTexture*              opaqueTexture_ = nullptr;  ///< CaptureOpaqueTexture で写した一時 RT（EndPass で返す）
+    RenderTexture*              depthTexture_  = nullptr;  ///< CaptureDepthTexture で写した一時 RT（EndPass で返す）
     GpuResource                 depthBuffer_;
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_{};
     uint32_t                    dsvIndex_      = 0;

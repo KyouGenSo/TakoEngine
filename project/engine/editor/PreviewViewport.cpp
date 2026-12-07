@@ -126,12 +126,26 @@ namespace Tako {
     Renderer::GetInstance()->SetOpaqueTexture(opaqueTexture_->srvIndex);
   }
 
+  void PreviewViewport::CaptureDepthTexture()
+  {
+    RenderGraph&          graph = RenderPipeline::GetInstance()->GetGraph();
+    const PostEffectFrame frame{ .dx12 = dx12_, .graph = &graph, .depth = &depthBuffer_, .depthSrv = depthSrvIndex_, .width = width_, .height = height_ };
+    depthTexture_ = &CopyDepthToTemporary(frame);
+    dx12_->BindSceneRenderTarget({ sceneTarget_->rtvHandle, dsvHandle_, width_, height_, sceneTarget_->format });
+    Renderer::GetInstance()->SetDepthTexture(depthTexture_->srvIndex);
+  }
+
   void PreviewViewport::EndPass(const PostProcessStack* stack, const Camera* camera)
   {
     if (opaqueTexture_) {
       Renderer::GetInstance()->SetOpaqueTexture(0);
       RenderPipeline::GetInstance()->GetGraph().Release(*opaqueTexture_);
       opaqueTexture_ = nullptr;
+    }
+    if (depthTexture_) {
+      Renderer::GetInstance()->SetDepthTexture(0);
+      RenderPipeline::GetInstance()->GetGraph().Release(*depthTexture_);
+      depthTexture_ = nullptr;
     }
 
     RenderPipeline*                 pipeline = RenderPipeline::GetInstance();

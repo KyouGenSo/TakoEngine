@@ -213,6 +213,20 @@ namespace Tako {
     return copy;
   }
 
+  RenderTexture& CopyDepthToTemporary(const PostEffectFrame& frame)
+  {
+    RenderTexture& copy = frame.graph->Acquire({ frame.width, frame.height, DXGI_FORMAT_R32_FLOAT });
+    frame.graph->AddPass({ RenderGraph::Read(*frame.depth), RenderGraph::Write(copy.resource) }, [&] {
+      CommandContext::ShaderBinder binder = BeginFullScreen(frame, kCopy.pixelShader, copy);
+      binder.BindSRV("gTexture"_id, frame.depthSrv);
+      DrawFullScreen(frame);
+    });
+    CommandContext& context = frame.dx12->GetContext();
+    context.Transition(copy.resource, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    context.Transition(*frame.depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    return copy;
+  }
+
   void ToneMapToDisplay(const PostEffectFrame& frame, RenderTexture& source, RenderTexture& output)
   {
     const ProfileScope scope(frame.dx12->GetProfiler(), "Tone Map");

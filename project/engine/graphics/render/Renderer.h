@@ -155,6 +155,11 @@ namespace Tako {
     void SetOpaqueTexture(uint32_t srvIndex) { opaqueTextureSrv_ = srvIndex; }
 
     /// <summary>
+    /// シェーダーへ gDepthTexture として渡す SRV（0 なら白 = 一番奥）。半透明の前に写した深度を入れる（入れる所は SetOpaqueTexture と同じ）
+    /// </summary>
+    void SetDepthTexture(uint32_t srvIndex) { depthTextureSrv_ = srvIndex; }
+
+    /// <summary>
     /// 視点の範囲の外にある描画物を描かないか（本編・Debug Viewport・プレビュー・影の視点。false なら全部描く）
     /// </summary>
     void SetFrustumCulling(bool enabled) { frustumCulling_ = enabled; }
@@ -212,6 +217,7 @@ namespace Tako {
     std::unique_ptr<Light> light_;
     RenderView             mainView_{};                  ///< Update で本編カメラから作る
     uint32_t               opaqueTextureSrv_ = 0;        ///< gOpaqueTexture（0 なら黒）
+    uint32_t               depthTextureSrv_  = 0;        ///< gDepthTexture（0 なら白）
     bool                   frustumCulling_   = true;
 
     //スクリーン空間（スプライト）

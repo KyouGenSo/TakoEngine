@@ -78,9 +78,12 @@ namespace Tako {
     const DrawFilter transparent{ .minQueue = ShaderAsset::kQueueTransparent, .maxQueue = ShaderAsset::kQueueOverlay };
     renderer->RenderList(renderer->GetSceneList(), view, { .maxQueue = ShaderAsset::kQueueTransparent });
     DecalManager::GetInstance()->DrawAllForView(*camera_, viewport_->GetDepthResource(), viewport_->GetDepthSrvIndex());
-    // 本編と同じく、半透明の段のシェーダーが gOpaqueTexture を読むなら、ここまでの画面を写して渡す
+    // 本編と同じく、半透明の段のシェーダーが gOpaqueTexture / gDepthTexture を読むなら、ここまでの画面・深度を写して渡す
     if (renderer->AnyDeclares(renderer->GetSceneList(), transparent, "gOpaqueTexture")) {
       viewport_->CaptureOpaqueTexture();
+    }
+    if (renderer->AnyDeclares(renderer->GetSceneList(), transparent, "gDepthTexture")) {
+      viewport_->CaptureDepthTexture();
     }
     renderer->RenderList(renderer->GetSceneList(), view, transparent);
     LineRenderer* lineRenderer = LineRenderer::GetInstance();

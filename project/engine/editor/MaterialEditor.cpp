@@ -65,11 +65,11 @@ namespace Tako {
     }
 
     /// <summary>
-    /// Forward のどれかのパスが gOpaqueTexture を読むか
+    /// Forward のどれかのパスが name を読むか
     /// </summary>
-    bool ReadsOpaqueTexture(const ShaderAsset& shader)
+    bool ReadsTexture(const ShaderAsset& shader, const char* name)
     {
-      const auto                  declares = [](const GraphicsPipelineDesc& pass) { return pass.ps && pass.ps->Declares("gOpaqueTexture"); };
+      const auto                  declares = [name](const GraphicsPipelineDesc& pass) { return pass.ps && pass.ps->Declares(name); };
       const GraphicsPipelineDesc* forward  = shader.GetPass(ShaderPass::Forward);
       return (forward && declares(*forward)) || std::ranges::any_of(shader.GetExtraForwardPasses(), declares);
     }
@@ -419,9 +419,13 @@ namespace Tako {
       if (!IsMeshShader(*material->GetShader())) {
         ImGui::TextDisabled("This shader is not for meshes (showing the default material)");
       }
-      else if (material->GetRenderQueue() < ShaderAsset::kQueueTransparent && ReadsOpaqueTexture(*material->GetShader())) {
-        // 不透明の段の描画物には渡されず、ゲームでも黒を読む
-        ImGui::TextDisabled("gOpaqueTexture is passed only to queue 3000+ (Transparent)");
+      else if (material->GetRenderQueue() < ShaderAsset::kQueueTransparent) {
+        // 不透明の段の描画物には渡されず、ゲームでも黒（gDepthTexture は白 = 一番奥）を読む
+        for (const char* name : { "gOpaqueTexture", "gDepthTexture" }) {
+          if (ReadsTexture(*material->GetShader(), name)) {
+            ImGui::TextDisabled("%s is passed only to queue 3000+ (Transparent)", name);
+          }
+        }
       }
     }
     return inputCaptured;

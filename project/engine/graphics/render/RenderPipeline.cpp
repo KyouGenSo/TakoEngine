@@ -147,6 +147,15 @@ namespace Tako {
       });
       renderer->SetOpaqueTexture(opaqueTexture->srvIndex);
     }
+    // gDepthTexture を宣言していれば、不透明までの深度も写して渡す（URP の Depth Texture。深度は半透明の深度テストに使い続けるので、そのままは読めない）
+    RenderTexture* depthTexture = nullptr;
+    if (renderer->AnyDeclares(scene, transparentFilter, "gDepthTexture")) {
+      step("Depth Texture", [&] {
+        depthTexture = &CopyDepthToTemporary(frame);
+        dx12_->BindSceneRenderTarget(sceneTarget);
+      });
+      renderer->SetDepthTexture(depthTexture->srvIndex);
+    }
 
     step("Transparent", [&] { renderer->RenderList(scene, view, transparentFilter); });
     step("Particles", [&] { GPUParticle::GetInstance()->Draw(); });
@@ -155,6 +164,10 @@ namespace Tako {
     if (opaqueTexture) {
       renderer->SetOpaqueTexture(0);
       graph_.Release(*opaqueTexture);
+    }
+    if (depthTexture) {
+      renderer->SetDepthTexture(0);
+      graph_.Release(*depthTexture);
     }
 
     //------------------------------ ポストエフェクト ------------------------------//

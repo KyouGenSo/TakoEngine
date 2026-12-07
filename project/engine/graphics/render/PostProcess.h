@@ -174,6 +174,12 @@ namespace Tako {
   TAKO_API RenderTexture& CopyToTemporary(const PostEffectFrame& frame, RenderTexture& source);
 
   /// <summary>
+  /// frame.depth を frame の解像度の一時 RT（R32_FLOAT）へ写して返す（返した RT はシェーダーリソース、深度は書き込みの状態になる）。
+  /// 深度を書き込み先にしたまま、描画物のシェーダーに深度を読ませるために使う。使い終えたら frame.graph へ Release する
+  /// </summary>
+  TAKO_API RenderTexture& CopyDepthToTemporary(const PostEffectFrame& frame);
+
+  /// <summary>
   /// source（シーンの色。リニアの HDR）に frame.toneMap の露出とトーンマップを掛け、sRGB の値にして output（表示用）へ書く。
   /// 大きさが違えば線形補間で拡大・縮小する
   /// </summary>

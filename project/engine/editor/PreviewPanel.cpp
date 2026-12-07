@@ -64,6 +64,9 @@ namespace Tako {
     if (renderer->AnyDeclares(list, transparent, "gOpaqueTexture")) {
       viewport_->CaptureOpaqueTexture();
     }
+    if (renderer->AnyDeclares(list, transparent, "gDepthTexture")) {
+      viewport_->CaptureDepthTexture();
+    }
     renderer->RenderList(list, view, transparent);
   }
 

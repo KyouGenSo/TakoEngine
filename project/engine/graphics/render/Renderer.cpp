@@ -354,8 +354,9 @@ namespace Tako {
   {
     CommandContext::ShaderBinder binder = dx12_->GetContext().Graphics();
     binder.BindCBV("gView"_id, view.constants);
-    // ponytail: 写していないとき（半透明の段の外・マスクのレイヤー・RenderImmediate）は黒を読む。そこでも要るなら各段で写す
+    // ponytail: 写していないとき（半透明の段の外・マスクのレイヤー・RenderImmediate）は黒を、深度は白（一番奥）を読む。そこでも要るなら各段で写す
     binder.BindSRV("gOpaqueTexture"_id, opaqueTextureSrv_ != 0 ? opaqueTextureSrv_ : TextureManager::GetInstance()->GetEngineDefaultSRVIndex("black.png"));
+    binder.BindSRV("gDepthTexture"_id, depthTextureSrv_ != 0 ? depthTextureSrv_ : TextureManager::GetInstance()->GetEngineDefaultSRVIndex("white.png"));
     (view.light ? view.light : light_.get())->PreDraw();
     // シャドウマップは本編のライトから描いた物なので、自前のライトを持つ視点には渡さない
     ShadowRenderer::GetInstance()->SetShadowForMainPass(view.light == nullptr);

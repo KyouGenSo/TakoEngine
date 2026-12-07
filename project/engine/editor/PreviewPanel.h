@@ -46,7 +46,7 @@ namespace Tako {
 
     /// <summary>
     /// submit 内で登録した描画物をプレビューのカメラとライトで描く（本編の影は受けない）。BeginPass〜EndPass の間に呼ぶ。
-    /// 半透明の段のシェーダーが gOpaqueTexture を読むなら、不透明まで描いた画面を写して渡す（本編と同じ規則）
+    /// 半透明の段のシェーダーが gOpaqueTexture / gDepthTexture を読むなら、不透明まで描いた画面・深度を写して渡す（本編と同じ規則）
     /// </summary>
     void Render(const std::function<void()>& submit);
 

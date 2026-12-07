@@ -27,6 +27,7 @@ namespace Tako {
   ///     "Forward": { "VS": "Object3D.VS.hlsl", "PS": "resources/Shaders/Hologram.PS.hlsl", "Blend": "Add", "Cull": "None", "DepthTest": true, "DepthWrite": false, "DepthFunc": "LessEqual" },
   ///     "Properties": { "speed": [0, 10] } }
   ///   Forward があれば描画物のシェーダー（定数は gMaterial、書いていないパスは Fallback から借りる）。Forward と PostEffect は同じファイルに書けない（用途はシェーダーごとに 1 つ）。
+  ///   Queue が 3000 以上（半透明）の PS は、宣言していれば gOpaqueTexture（不透明まで描いた画面）と gDepthTexture（不透明までの深度。r に 0〜1、1 が一番奥）を受け取れる。
   ///   Forward をパスの配列にすると上から順に同じ描画物を描く。1 番目のパスがマテリアルの描画設定の上書きと値の並びを受け持ち、他のパスはその値とテクスチャだけを読める。
   ///   "PostEffect": { "PS": "...", "Textures": { "gNoise": "noise.png" } } があればポストエフェクト（定数は gParam）として登録する。
   ///   複数パスは "PostEffect": { "Passes": [ { "PS": "...", "Entry": "BlurX", "Inputs": { "gTexture": "bright" }, "Output": "blurX", "Scale": 0.5 }, ... ] }。
