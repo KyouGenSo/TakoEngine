@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace Tako {
 
@@ -30,11 +31,25 @@ namespace Tako {
     void PostEditChange() override;
 
     /// <summary>
-    /// 最初から鳴らす（鳴っていれば止めてから）。スクリプトから呼ぶ
+    /// 最初から鳴らす（鳴っていれば止めてから。PlayOneShot で重ねた音は止めない）。スクリプトから呼ぶ
     /// </summary>
     void Play();
 
+    /// <summary>
+    /// Sound の欄の音を、鳴っている音を止めずに重ねて鳴らす（Unity の PlayOneShot に当たるが、鳴らす音と音量の倍率は渡せない）。ループはしない
+    /// </summary>
+    void PlayOneShot();
+
+    /// <summary>
+    /// Play と PlayOneShot で鳴らした音を全部止める
+    /// </summary>
     void Stop();
+
+  private: //非公開関数
+    /// <summary>
+    /// Sound の欄の音を、新しいボイスで鳴らす。欄が空か、読めなければ nullopt
+    /// </summary>
+    std::optional<uint32_t> StartVoice(bool loop) const;
 
   private: //メンバー変数
     TPROPERTY(Edit, Asset = "Sound")
@@ -46,7 +61,8 @@ namespace Tako {
     TPROPERTY(Edit)
     bool        playOnStart_ = true;
 
-    std::optional<uint32_t> voice_;  ///< 鳴らしている音（0 も有効なハンドル）
+    std::optional<uint32_t> voice_;          ///< Play で鳴らしている音（0 も有効なハンドル）
+    std::vector<uint32_t>   oneShotVoices_;  ///< PlayOneShot で鳴らした音。鳴り終わった物は、次の PlayOneShot で外す
   };
 
 } // namespace Tako

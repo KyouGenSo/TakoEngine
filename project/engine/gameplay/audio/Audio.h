@@ -134,7 +134,7 @@ public: //メンバー関数
 	uint32_t Play(uint32_t soundDataHandle, float volume);
 
 	/// <summary>
-	/// サウンドの再生を停止
+	/// サウンドの再生を停止し、ボイスを破棄する（このハンドルは、以後は無効）
 	/// </summary>
 	/// <param name="voiceHandle">停止するボイスハンドル</param>
 	void StopWave(uint32_t voiceHandle);

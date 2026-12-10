@@ -40,8 +40,8 @@ namespace Tako {
   static void to_json(json& j, const UISlice& s) { j = { { "border", s.border }, { "visible", s.regionVisible }, { "textures", s.regionTextures } }; }
   static void from_json(const json& j, UISlice& s) {
     const UISlice defaults;
-    s.border         = j.value("border", defaults.border);
-    s.regionVisible  = j.value("visible", defaults.regionVisible);
+    s.border = j.value("border", defaults.border);
+    s.regionVisible = j.value("visible", defaults.regionVisible);
     s.regionTextures = j.value("textures", defaults.regionTextures);
   }
   static void to_json(json& j, const UIText& t) {
@@ -50,12 +50,12 @@ namespace Tako {
   }
   static void from_json(const json& j, UIText& t) {
     const UIText defaults;
-    t.string       = j.value("string", defaults.string);
-    t.font         = j.value("font", defaults.font);
-    t.size         = j.value("size", defaults.size);
-    t.align        = j.value("align", defaults.align);
-    t.lineSpacing  = j.value("lineSpacing", defaults.lineSpacing);
-    t.wrap         = j.value("wrap", defaults.wrap);
+    t.string = j.value("string", defaults.string);
+    t.font = j.value("font", defaults.font);
+    t.size = j.value("size", defaults.size);
+    t.align = j.value("align", defaults.align);
+    t.lineSpacing = j.value("lineSpacing", defaults.lineSpacing);
+    t.wrap = j.value("wrap", defaults.wrap);
     t.outlineColor = j.value("outlineColor", defaults.outlineColor);
     t.outlineWidth = j.value("outlineWidth", defaults.outlineWidth);
   }
@@ -120,7 +120,7 @@ namespace Tako {
     /// </summary>
     void AnchorRange(const UIElement& element, Vector2& anchorMin, Vector2& anchorSpan) {
       const UIElement& parent = *element.parent;
-      anchorMin  = parent.rectMin + Mul(parent.rectSize, element.anchorMin);
+      anchorMin = parent.rectMin + Mul(parent.rectSize, element.anchorMin);
       anchorSpan = Mul(parent.rectSize, element.anchorMax - element.anchorMin);
     }
 
@@ -277,22 +277,22 @@ namespace Tako {
     /// </summary>
     void ReadElement(UILayout& layout, const json& node, UIElement& parent) {
       UIElement& element = *parent.children.emplace_back(std::make_unique<UIElement>());
-      element.parent            = &parent;
-      element.name              = node.value("name", std::string("Element"));
-      element.anchorMin         = node.value("anchorMin", element.anchorMin);
-      element.anchorMax         = node.value("anchorMax", element.anchorMax);
-      element.pivot             = node.value("pivot", element.pivot);
-      element.position          = node.value("position", element.position);
-      element.size              = node.value("size", element.size);
-      element.rotation          = node.value("rotation", element.rotation);
-      element.color             = node.value("color", element.color);
-      element.isSliced          = node.value("sliced", element.isSliced);
-      element.preserveAspect    = node.value("preserveAspect", element.preserveAspect);
+      element.parent = &parent;
+      element.name = node.value("name", std::string("Element"));
+      element.anchorMin = node.value("anchorMin", element.anchorMin);
+      element.anchorMax = node.value("anchorMax", element.anchorMax);
+      element.pivot = node.value("pivot", element.pivot);
+      element.position = node.value("position", element.position);
+      element.size = node.value("size", element.size);
+      element.rotation = node.value("rotation", element.rotation);
+      element.color = node.value("color", element.color);
+      element.isSliced = node.value("sliced", element.isSliced);
+      element.preserveAspect = node.value("preserveAspect", element.preserveAspect);
       element.isSliceOverridden = node.value("sliceOverride", element.isSliceOverridden);
-      element.slice             = node.value("slice", element.slice);
-      element.visible           = node.value("visible", element.visible);
-      element.postEffect        = node.value("postEffect", element.postEffect);
-      element.locked            = node.value("locked", element.locked);
+      element.slice = node.value("slice", element.slice);
+      element.visible = node.value("visible", element.visible);
+      element.postEffect = node.value("postEffect", element.postEffect);
+      element.locked = node.value("locked", element.locked);
       if (node.contains("text")) {
         element.text = node["text"].get<UIText>();
       }
@@ -305,7 +305,7 @@ namespace Tako {
       layout.SetTexture(element, node.value("texture", std::string()));
       if (node.contains("uvSize")) {
         element.uvLeftTop = node.value("uvLeftTop", element.uvLeftTop);
-        element.uvSize    = node.value("uvSize", element.uvSize);
+        element.uvSize = node.value("uvSize", element.uvSize);
       }
 
       if (node.contains("children")) {
@@ -505,8 +505,8 @@ namespace Tako {
     const AnimationPose& pose = root_.animPose;
     root_.animScale = XY(pose.scale);
     root_.animColor = pose.color;
-    root_.rectSize  = Mul(client, root_.animScale);
-    root_.rectMin   = (client - root_.rectSize) * 0.5f + XY(pose.translate) * scale_;
+    root_.rectSize = Mul(client, root_.animScale);
+    root_.rectMin = (client - root_.rectSize) * 0.5f + XY(pose.translate) * scale_;
     for (std::unique_ptr<UIElement>& child : root_.children) {
       UpdateElement(*child);
     }
@@ -599,14 +599,14 @@ namespace Tako {
   void UILayout::SetUV(const std::string& name, const Vector2& leftTop, const Vector2& size) {
     if (UIElement* element = Find(name)) {
       element->uvLeftTop = leftTop;
-      element->uvSize    = size;
+      element->uvSize = size;
     }
   }
 
   void UILayout::SetSliceBorder(const std::string& name, const Vector4& sliceBorder) {
     if (UIElement* element = Find(name)) {
-      element->slice.border      = sliceBorder;
-      element->isSliced          = true;
+      element->slice.border = sliceBorder;
+      element->isSliced = true;
       element->isSliceOverridden = true;
     }
   }
@@ -699,6 +699,48 @@ namespace Tako {
     }
   }
 
+  void UILayout::SetTextFont(const std::string& name, const std::string& font) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->font = font;
+    }
+  }
+
+  void UILayout::SetTextSize(const std::string& name, float size) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->size = size;
+    }
+  }
+
+  void UILayout::SetTextAlign(const std::string& name, const Vector2& align) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->align = align;
+    }
+  }
+
+  void UILayout::SetTextLineSpacing(const std::string& name, float lineSpacing) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->lineSpacing = lineSpacing;
+    }
+  }
+
+  void UILayout::SetTextWrap(const std::string& name, bool wrap) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->wrap = wrap;
+    }
+  }
+
+  void UILayout::SetTextOutlineWidth(const std::string& name, float outlineWidth) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->outlineWidth = outlineWidth;
+    }
+  }
+
+  void UILayout::SetTextOutlineColor(const std::string& name, const Color& outlineColor) {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->outlineColor = outlineColor;
+    }
+  }
+
   std::string UILayout::GetText(const std::string& name) const {
     const UIElement* element = Find(name);
     return element && element->text ? element->text->string : std::string();
@@ -721,7 +763,7 @@ namespace Tako {
     }
 
     // ComputeRect の逆算。アニメーションの上乗せで大きさが 0 の間は逆算できないので変えない
-    const Vector2 unit      = element.parent->animScale * scale_;
+    const Vector2 unit = element.parent->animScale * scale_;
     const Vector2 animScale = XY(element.animPose.scale);
     if (unit.x == 0.0f || unit.y == 0.0f || animScale.x == 0.0f || animScale.y == 0.0f) {
       return;
@@ -730,7 +772,7 @@ namespace Tako {
     Vector2 anchorMin{};
     Vector2 anchorSpan{};
     AnchorRange(element, anchorMin, anchorSpan);
-    element.size     = Div(Div(rectSize, animScale) - anchorSpan, unit);
+    element.size = Div(Div(rectSize, animScale) - anchorSpan, unit);
     element.position = Div(rectMin + Mul(rectSize, element.pivot) - anchorMin - Mul(anchorSpan, element.pivot), unit) - XY(element.animPose.translate);
 
     ComputeRect(element);
@@ -744,9 +786,9 @@ namespace Tako {
   }
 
   void UILayout::SetTexture(UIElement& element, const std::string& texture) {
-    element.texture   = texture;
+    element.texture = texture;
     element.uvLeftTop = {};
-    element.uvSize    = {};
+    element.uvSize = {};
     // 読み込めなくてもキーは残し、保存で消えないようにする
     if (!EnsureTextureLoaded(texture)) {
       element.sprite.reset();
@@ -768,7 +810,7 @@ namespace Tako {
 
     UIElement& element = *parent.children.emplace_back(std::make_unique<UIElement>());
     element.parent = &parent;
-    element.name   = std::move(uniqueName);
+    element.name = std::move(uniqueName);
     ComputeRect(element);
     return &element;
   }
@@ -778,8 +820,8 @@ namespace Tako {
     if (!element.parent) {
       return nullptr;
     }
-    UIElement&   parent = *element.parent;
-    const size_t index  = static_cast<size_t>(FindChild(parent, element) - parent.children.begin());
+    UIElement& parent = *element.parent;
+    const size_t index = static_cast<size_t>(FindChild(parent, element) - parent.children.begin());
     return InsertElements(parent, SerializeElements({ &element }), index + 1).front();
   }
 
@@ -823,7 +865,7 @@ namespace Tako {
       return;
     }
     UIElement& parent = *element.parent;
-    auto       it     = FindChild(parent, element);
+    auto       it = FindChild(parent, element);
     assert(it != parent.children.end());
     if (it != parent.children.end()) {
       parent.children.erase(it);
@@ -841,11 +883,11 @@ namespace Tako {
       }
     }
 
-    const Vector2 rectMin  = element.rectMin;
+    const Vector2 rectMin = element.rectMin;
     const Vector2 rectSize = element.rectSize;
 
     UIElement& oldParent = *element.parent;
-    auto       it        = FindChild(oldParent, element);
+    auto       it = FindChild(oldParent, element);
     std::unique_ptr<UIElement> moving = std::move(*it);
     oldParent.children.erase(it);
 
@@ -871,20 +913,20 @@ namespace Tako {
   }
 
   void UILayout::UpdateElement(UIElement& element) {
-    element.animPose  = animator_.Evaluate(element.name);
+    element.animPose = animator_.Evaluate(element.name);
     element.animColor = Mul(element.parent->animColor, element.animPose.color);
     ComputeRect(element);
 
     if (element.sprite) {
-      Sprite&              sprite = *element.sprite;
-      const AnimationPose& pose   = element.animPose;
+      Sprite& sprite = *element.sprite;
+      const AnimationPose& pose = element.animPose;
 
       // スプライトシートのコマは切り出し範囲を columns×rows に等分した 1 マス
       Vector2 uvLeftTop = element.uvLeftTop;
-      Vector2 uvSize    = element.uvSize;
+      Vector2 uvSize = element.uvSize;
       if (pose.frame >= 0) {
         const int frame = (std::min)(pose.frame, pose.columns * pose.rows - 1);
-        uvSize    = Div(element.uvSize, { static_cast<float>(pose.columns), static_cast<float>(pose.rows) });
+        uvSize = Div(element.uvSize, { static_cast<float>(pose.columns), static_cast<float>(pose.rows) });
         uvLeftTop = element.uvLeftTop + Mul(uvSize, { static_cast<float>(frame % pose.columns), static_cast<float>(frame / pose.columns) });
       }
 
@@ -924,7 +966,7 @@ namespace Tako {
         element.textMesh = std::make_unique<Text>();
       }
       const UIText& text = *element.text;
-      Text&         mesh = *element.textMesh;
+      Text& mesh = *element.textMesh;
 
       // 字組みは基準解像度 px のまま行い、画面への拡大は行列に任せる（ウィンドウの大きさや拡大のアニメで頂点を作り直さない）。
       // 箱は ComputeRect の矩形から自分の拡大を除いたもの。親の拡大が 0 の間は求められないので前の字組みのままにする
@@ -959,13 +1001,13 @@ namespace Tako {
     AnchorRange(element, anchorMin, anchorSpan);
 
     // 親の上乗せの拡大を子の position と size にも掛け、子も一緒に拡大縮小させる。自分の拡大は pivot 中心
-    const AnimationPose& pose      = element.animPose;
-    const Vector2        unit      = element.parent->animScale * scale_;
+    const AnimationPose& pose = element.animPose;
+    const Vector2        unit = element.parent->animScale * scale_;
     const Vector2        animScale = XY(pose.scale);
 
     element.rectSize = Mul(anchorSpan + Mul(element.size, unit), animScale);
     const Vector2 pivotPos = anchorMin + Mul(anchorSpan, element.pivot) + Mul(element.position + XY(pose.translate), unit);
-    element.rectMin   = pivotPos - Mul(element.rectSize, element.pivot);
+    element.rectMin = pivotPos - Mul(element.rectSize, element.pivot);
     element.animScale = Mul(element.parent->animScale, animScale);
   }
 

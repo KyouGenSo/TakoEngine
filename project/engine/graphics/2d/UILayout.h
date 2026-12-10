@@ -318,6 +318,20 @@ namespace Tako {
     /// </summary>
     void SetText(const std::string& name, const std::string& text);
 
+    void SetTextFont(const std::string& name, const std::string& font);
+
+    void SetTextSize(const std::string& name, float size);
+
+    void SetTextAlign(const std::string& name, const Vector2& align);
+
+    void SetTextLineSpacing(const std::string& name, float lineSpacing);
+
+    void SetTextWrap(const std::string& name, bool wrap);
+
+    void SetTextOutlineWidth(const std::string& name, float outlineWidth);
+
+    void SetTextOutlineColor(const std::string& name, const Color& outlineColor);
+
     /// <summary>
     /// テクスチャごとの共有の 9-slice を設定する。このテクスチャを 9-slice で使い、上書きしていない全要素（他のレイアウトも含む）に効く
     /// </summary>

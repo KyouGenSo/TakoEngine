@@ -297,13 +297,13 @@ namespace Tako {
 
   void Audio::StopWave(uint32_t voiceHandle)
   {
-    if (voiceDatas_.find(voiceHandle) != voiceDatas_.end()) {
-      voiceDatas_.at(voiceHandle)->Stop();
-    }
-    else {
+    const auto it = voiceDatas_.find(voiceHandle);
+    if (it == voiceDatas_.end()) {
       return;
     }
-
+    // Stop だけではキューのバッファーが残り、Update（キューが空のボイスだけ破棄する）に拾われない。止めた音を続きから鳴らす関数は無いので、ここで破棄する
+    it->second->DestroyVoice();
+    voiceDatas_.erase(it);
   }
 
   bool Audio::IsPlaying(uint32_t voiceHandle)

@@ -3,8 +3,11 @@
 ## [2.1.8] - 2026-12-10
 
 ### 追加・変更
+- Audio Source コンポーネントに、鳴っている音を止めずに重ねて鳴らす `PlayOneShot()` を追加（Unity の `PlayOneShot` に当たる）。連打の音のように、鳴り終わる前に次が来る効果音に使う
+- 鳴っている途中の音を止めるたびに（Audio Source の `Stop()`・`Play()` の鳴らし直し・Actor の破棄）、音のボイスが 1 つ、ゲームの終了まで残っていたのを直した
 - Behavior Tree Editor を開いたまま Play し直すと、ノードのメンバー変数に前の Play の値が残り、前のシーンの Actor を指すポインタでアクセス違反になることがあったのを直した（Play のたびに、作りたてのノードで始まる）
 - Behavior Tree Editor の Apply to Running は、押すとツリーをルートから実行し直す（Play 中に子を減らしてから押すと、落ちることがあったのを直した）
+- UILayout の Text 関連のSetter関数を追加して、UIElement の TextComponent の値を変更できるようにした（`SetTextFont`・`SetTextSize`・`SetTextAlign`・`SetTextLineSpacing`・`SetTextWrap`・`SetTextOutlineWidth`・`SetTextOutlineColor`）
 
 ## [2.1.7] - 2026-12-07
 
