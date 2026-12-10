@@ -273,9 +273,11 @@ void BehaviorTreeEditor::DrawToolbar() {
   ImGui::BeginDisabled(linked_ == nullptr);
   if (ImGui::Button(ICON_FA_CHECK "  Apply to Running##bte_toolbar")) {
     linked_->GetTree().SetRootNode(BuildRuntimeTree());
+    // 子を付け替えると、コンポジットが覚えている実行位置（子の番号・シャッフルの順）が合わなくなるので、ルートから実行し直す
+    linked_->GetTree().Reset();
   }
   ImGui::EndDisabled();
-  ImGui::SetItemTooltip(linked_ ? "Rebuild the running tree from this graph (parameter edits already apply live; use this after adding or relinking nodes)"
+  ImGui::SetItemTooltip(linked_ ? "Rebuild the running tree from this graph and restart it from the root (parameter edits already apply live; use this after adding or relinking nodes)"
                                 : "Enabled while an actor's BehaviorTreeComponent is playing this tree");
   ProcessShortcuts(Shortcuts(), *this);
   ImGui::SameLine();
