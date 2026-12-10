@@ -42,6 +42,11 @@ namespace Tako {
 
     const std::string& GetTreeName() const { return tree_; }
 
+    /// <summary>
+    /// 作るたびに変わる番号（0 にはならない）。同じアドレスに作り直されたコンポーネントを、BT エディタが見分けるのに使う
+    /// </summary>
+    uint64_t GetInstanceId() const { return instanceId_; }
+
   private: //メンバー変数
     TPROPERTY(Edit, Asset = "BehaviorTree")
     std::string tree_;
@@ -49,6 +54,7 @@ namespace Tako {
     bool        autoTick_ = true;
 
     std::unique_ptr<BehaviorTree> runtime_;
+    uint64_t                      instanceId_ = 0;
   };
 
 } // namespace Tako

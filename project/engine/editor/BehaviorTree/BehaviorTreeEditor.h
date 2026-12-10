@@ -196,8 +196,8 @@ public: //メンバー関数
 
 private: //非公開関数
   /// <summary>
-  /// Play 中に今のツリーを動かしているコンポーネントがあれば、つなぐたびにエディタのノードを作り直して（前の Play の状態を持ち越さない）
-  /// 実行側と共有し（値の変更がすぐ効く）、実行中のノードを光らせる。ノードは実行中の状態を持つので、渡す相手は同時に 1 つだけ
+  /// Play 中に今のツリーを動かしているコンポーネントがあれば、エディタのノードを実行側と共有し（値の変更がすぐ効く）、実行中のノードを光らせる。
+  /// 相手が替わる・居なくなるたびにノードを作り直す（動かした状態を次へ持ち越さない）。ノードは実行中の状態を持つので、渡す相手は同時に 1 つだけ
   /// </summary>
   void LinkRunningTree();
 
@@ -358,7 +358,8 @@ private: //メンバー変数
 
   bool isVisible_ = false;
 
-  BehaviorTreeComponent* linked_ = nullptr;  ///< エディタのノードを渡してあるコンポーネント。居なくなれば nullptr に戻す
+  BehaviorTreeComponent* linked_   = nullptr;  ///< エディタのノードを渡してあるコンポーネント。居なくなれば nullptr に戻す
+  uint64_t               linkedId_ = 0;        ///< linked_ の GetInstanceId（0 = つないでいない）。アドレスは別のコンポーネントと重なりうるので、これで比べる
 
   bool  pendingNavigateToContent_ = true;  ///< 次の ed::End 前に ed::NavigateToContent() を呼んでビューを全ノードに合わせるフラグ。初回起動・LoadFromJSON 後に true。ナビゲート完了後 false に戻す。
   int   highlightedNodeId_        = -1;    ///< ハイライト中のノード ID (-1 ならハイライトなし)

@@ -108,19 +108,23 @@ void BehaviorTreeEditor::LinkRunningTree() {
       break;
     }
   }
-  if (found != linked_) {
-    linked_ = found;
-    if (linked_) {
-      // 前の Play で動いたノードはメンバーに状態（前のシーンを指すポインタなど）を持っているので、つなぐたびに作り直す
-      runtimeNodeToEditorId_.clear();
-      for (EditorNode& node : nodes_) {
-        if (BTNodePtr fresh = BTNode::Create(node.nodeType)) {
-          const nlohmann::json params = ExtractNodeParameters(node);
-          node.runtimeNode = std::move(fresh);
-          ApplyNodeParameters(node, params);
-        }
-        runtimeNodeToEditorId_[node.runtimeNode.get()] = node.id;
+  // アドレスは作り直されたコンポーネントと重なりうるので、番号で見分ける
+  const uint64_t foundId = found ? found->GetInstanceId() : 0;
+  linked_ = found;
+  if (foundId != linkedId_) {
+    linkedId_ = foundId;
+    // 動いたノードはメンバーに状態（シーンを指すポインタなど）を持っている。つなぐときは前の Play の状態を持ち越さないよう、
+    // 切れたときは消えたシーンを指したまま残さないよう、作り直す
+    runtimeNodeToEditorId_.clear();
+    for (EditorNode& node : nodes_) {
+      if (BTNodePtr fresh = BTNode::Create(node.nodeType)) {
+        const nlohmann::json params = ExtractNodeParameters(node);
+        node.runtimeNode = std::move(fresh);
+        ApplyNodeParameters(node, params);
       }
+      runtimeNodeToEditorId_[node.runtimeNode.get()] = node.id;
+    }
+    if (linked_) {
       linked_->GetTree().SetRootNode(BuildRuntimeTree());
     }
   }
@@ -210,6 +214,7 @@ void BehaviorTreeEditor::Update() {
 void BehaviorTreeEditor::Clear() {
   // ノードを作り直すので、次の Update で実行側に渡し直す
   linked_ = nullptr;
+  linkedId_ = 0;
   nodes_.clear();
   pins_.clear();
   links_.clear();
