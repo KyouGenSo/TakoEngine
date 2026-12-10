@@ -111,6 +111,16 @@ void BehaviorTreeEditor::LinkRunningTree() {
   if (found != linked_) {
     linked_ = found;
     if (linked_) {
+      // 前の Play で動いたノードはメンバーに状態（前のシーンを指すポインタなど）を持っているので、つなぐたびに作り直す
+      runtimeNodeToEditorId_.clear();
+      for (EditorNode& node : nodes_) {
+        if (BTNodePtr fresh = BTNode::Create(node.nodeType)) {
+          const nlohmann::json params = ExtractNodeParameters(node);
+          node.runtimeNode = std::move(fresh);
+          ApplyNodeParameters(node, params);
+        }
+        runtimeNodeToEditorId_[node.runtimeNode.get()] = node.id;
+      }
       linked_->GetTree().SetRootNode(BuildRuntimeTree());
     }
   }
