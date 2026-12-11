@@ -3,10 +3,13 @@
 #include "Logger.h"
 #include "Renderer.h"
 #include "SrvManager.h"
+#include "StringUtility.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <utility>
@@ -37,8 +40,62 @@ namespace Tako {
 
     int remainingNewGlyphs = 0;  ///< このフレームにあと何字の距離場を作れるか（Font::BeginFrame が戻す）
 
+    constexpr char     kBakedMagic[4] = { 'T', 'S', 'D', 'F' };
+    constexpr uint32_t kBakedVersion  = 1;
+
+    /// <summary>
+    /// 焼き込みフォントのファイルの先頭。
+    /// 続けて BakedGlyph を glyphCount 個、Font::Kerning を kerningCount 個、R8 の画素を atlasWidth × atlasHeight 個並べる
+    /// </summary>
+    struct BakedHeader {
+      char     magic[4];
+      uint32_t version;
+      float    bakeSize;  ///< 焼いたときの Font::kBakeSize。今の値と違うファイルは読まない（字の大きさと縁取りの計算が合わなくなる）
+      int32_t  spread;    ///< 同じく Font::kSpread
+      float    ascent;
+      float    descent;
+      float    lineGap;
+      uint32_t atlasWidth;
+      uint32_t atlasHeight;
+      uint32_t glyphCount;
+      uint32_t kerningCount;
+    };
+
+    struct BakedGlyph {
+      char32_t    codepoint;  ///< 0 は、無い字の代わり（.notdef）
+      Font::Glyph glyph;
+    };
+
+    // メモリの並びのままファイルへ書くので、メンバーを変えて大きさが変わったら kBakedVersion を上げる
+    static_assert(sizeof(BakedHeader) == 44 && sizeof(Font::Glyph) == 40 && sizeof(BakedGlyph) == 44);
+
     std::string FilePath(const std::string& key) {
       return key.starts_with("EngineResources/") ? key : Font::kDirectory + key;
+    }
+
+    std::vector<unsigned char> ReadFile(const std::filesystem::path& path) {
+      std::ifstream ifs(path, std::ios::binary);
+      return ifs ? std::vector<unsigned char>(std::istreambuf_iterator<char>(ifs), {}) : std::vector<unsigned char>();
+    }
+
+    /// <summary>
+    /// フォントファイルの中身から、stb が字を引くための情報を作る。info は fileData を指し続ける
+    /// </summary>
+    /// <returns>フォントとして読めなければ false</returns>
+    bool InitFontInfo(stbtt_fontinfo& info, const std::vector<unsigned char>& fileData) {
+      constexpr size_t kOffsetTableSize = 12;  ///< これより短いと、stb がファイルの外を読む
+      if (fileData.size() < kOffsetTableSize) {
+        return false;
+      }
+      const int offset = stbtt_GetFontOffsetForIndex(fileData.data(), 0);
+      return offset >= 0 && stbtt_InitFont(&info, fileData.data(), offset) != 0;
+    }
+
+    /// <summary>
+    /// カーニングの表を引くキー。グリフ番号は 16 ビットに収まる
+    /// </summary>
+    constexpr uint32_t KerningPair(int leftIndex, int rightIndex) {
+      return (static_cast<uint32_t>(leftIndex) << 16) | (static_cast<uint32_t>(rightIndex) & 0xFFFF);
     }
 
     /// <summary>
@@ -157,6 +214,56 @@ namespace Tako {
       return sdf;
     }
 
+    /// <summary>
+    /// グリフ番号と送りだけを入れた字。四角は、距離場を置いたときに PlaceGlyph が入れる
+    /// </summary>
+    /// <param name="emScale">フォントの単位 → em を 1 とした値</param>
+    Font::Glyph MakeGlyph(const stbtt_fontinfo& info, int index, float emScale) {
+      Font::Glyph glyph;
+      glyph.index = index;
+
+      int advance = 0;
+      stbtt_GetGlyphHMetrics(&info, index, &advance, nullptr);
+      glyph.advance = static_cast<float>(advance) * emScale;
+      return glyph;
+    }
+
+    /// <summary>
+    /// 棚（左から 1px 空けて並べ、行が埋まったら次の行）から width × height の場所を取り、次に置く位置へ進める
+    /// </summary>
+    /// <returns>取った場所の左上（アトラスの px）。下がアトラスに収まるかは、呼ぶ側が確かめる</returns>
+    std::pair<int, int> TakeShelfSpace(int& penX, int& penY, int& rowHeight, int atlasWidth, int width, int height) {
+      if (penX + width + 1 > atlasWidth) {
+        penX      = 1;
+        penY     += rowHeight + 1;
+        rowHeight = 0;
+      }
+      const std::pair<int, int> position(penX, penY);
+      penX     += width + 1;
+      rowHeight = (std::max)(rowHeight, height);
+      return position;
+    }
+
+    /// <summary>
+    /// 距離場をアトラスの画素の (x, y) へ写し、字の四角を glyph に入れる。uv はアトラスの px のまま入れる（NormalizeUv で割る）
+    /// </summary>
+    /// <param name="rowPitch">アトラスの画素の 1 行のバイト数</param>
+    void PlaceGlyph(Font::Glyph& glyph, const GlyphSdf& sdf, unsigned char* atlasPixels, size_t rowPitch, int x, int y) {
+      for (int row = 0; row < sdf.height; ++row) {
+        std::memcpy(atlasPixels + static_cast<size_t>(y + row) * rowPitch + x, sdf.pixels.data() + static_cast<size_t>(row) * sdf.width, static_cast<size_t>(sdf.width));
+      }
+      glyph.uvMin  = { static_cast<float>(x), static_cast<float>(y) };
+      glyph.uvMax  = { static_cast<float>(x + sdf.width), static_cast<float>(y + sdf.height) };
+      glyph.offset = { static_cast<float>(sdf.offsetX) / Font::kBakeSize, static_cast<float>(sdf.offsetY) / Font::kBakeSize };
+      glyph.size   = { static_cast<float>(sdf.width) / Font::kBakeSize, static_cast<float>(sdf.height) / Font::kBakeSize };
+    }
+
+    void NormalizeUv(Font::Glyph& glyph, int atlasWidth, int atlasHeight) {
+      const Vector2 atlasSize = { static_cast<float>(atlasWidth), static_cast<float>(atlasHeight) };
+      glyph.uvMin = { glyph.uvMin.x / atlasSize.x, glyph.uvMin.y / atlasSize.y };
+      glyph.uvMax = { glyph.uvMax.x / atlasSize.x, glyph.uvMax.y / atlasSize.y };
+    }
+
   } // namespace
 
   Font::Font() = default;
@@ -192,20 +299,24 @@ namespace Tako {
     Cache().clear();
   }
 
-  float Font::GetUnitRange() {
-    return 255.0f / kPixelDistScale / static_cast<float>(kAtlasSize);
+  float Font::GetPixelRange() {
+    return 255.0f / kPixelDistScale;
+  }
+
+  Vector2 Font::GetUnitRange() const {
+    return { GetPixelRange() / static_cast<float>(atlasWidth_), GetPixelRange() / static_cast<float>(atlasHeight_) };
   }
 
   bool Font::Load(const std::string& key) {
-    std::ifstream ifs(FilePath(key), std::ios::binary);
-    if (!ifs) {
-      return false;
+    // キーは UTF-8 なので、ワイドのパスにしてから開く（そのまま開くと、日本語の名前のファイルが読めない）
+    const std::filesystem::path path = StringUtility::ConvertString(FilePath(key));
+    if (key.ends_with(kBakedExtension)) {
+      return LoadBaked(path);
     }
-    fileData_.assign(std::istreambuf_iterator<char>(ifs), {});
 
-    info_ = std::make_unique<stbtt_fontinfo>();
-    const int offset = stbtt_GetFontOffsetForIndex(fileData_.data(), 0);
-    if (offset < 0 || !stbtt_InitFont(info_.get(), fileData_.data(), offset)) {
+    fileData_ = ReadFile(path);
+    info_     = std::make_unique<stbtt_fontinfo>();
+    if (!InitFontInfo(*info_, fileData_)) {
       return false;
     }
 
@@ -218,13 +329,70 @@ namespace Tako {
     descent_ = static_cast<float>(descent) * emScale_;
     lineGap_ = static_cast<float>(lineGap) * emScale_;
 
+    return CreateAtlas(kAtlasSize, kAtlasSize);
+  }
+
+  bool Font::LoadBaked(const std::filesystem::path& path) {
+    static_assert(sizeof(Kerning) == 8);
+
+    std::ifstream ifs(path, std::ios::binary | std::ios::ate);
+    if (!ifs) {
+      return false;
+    }
+    const auto fileSize = static_cast<uint64_t>(ifs.tellg());
+    ifs.seekg(0);
+
+    BakedHeader header{};
+    if (fileSize < sizeof(header) || !ifs.read(reinterpret_cast<char*>(&header), sizeof(header)) || std::memcmp(header.magic, kBakedMagic, sizeof(kBakedMagic)) != 0) {
+      return false;
+    }
+    if (header.version != kBakedVersion || header.bakeSize != kBakeSize || header.spread != kSpread) {
+      Logger::Log("Font: the baked font was made by a different version of the engine. Bake it again.\n");
+      return false;
+    }
+
+    // 壊れたファイルの個数で大きなメモリを取らないよう、中身を読む前に全体の大きさを照らす
+    constexpr uint32_t kMaxAtlasSide = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+    const uint64_t     expectedSize  = sizeof(header) + static_cast<uint64_t>(header.glyphCount) * sizeof(BakedGlyph) + static_cast<uint64_t>(header.kerningCount) * sizeof(Kerning) +
+                                       static_cast<uint64_t>(header.atlasWidth) * header.atlasHeight;
+    if (header.atlasWidth == 0 || header.atlasWidth > kMaxAtlasSide || header.atlasHeight == 0 || header.atlasHeight > kMaxAtlasSide || expectedSize != fileSize) {
+      return false;
+    }
+
+    std::vector<BakedGlyph> glyphs(header.glyphCount);
+    kernings_.resize(header.kerningCount);
+    ifs.read(reinterpret_cast<char*>(glyphs.data()), static_cast<std::streamsize>(glyphs.size() * sizeof(BakedGlyph)));
+    ifs.read(reinterpret_cast<char*>(kernings_.data()), static_cast<std::streamsize>(kernings_.size() * sizeof(Kerning)));
+    for (const BakedGlyph& baked : glyphs) {
+      glyphs_.emplace(baked.codepoint, baked.glyph);
+    }
+    // FindGlyph が、焼いていない字の代わりを必ず引けるようにする
+    glyphs_.try_emplace(0);
+
+    ascent_  = header.ascent;
+    descent_ = header.descent;
+    lineGap_ = header.lineGap;
+
+    if (!CreateAtlas(static_cast<int>(header.atlasWidth), static_cast<int>(header.atlasHeight))) {
+      return false;
+    }
+    for (uint32_t y = 0; y < header.atlasHeight; ++y) {
+      ifs.read(reinterpret_cast<char*>(pixels_) + static_cast<size_t>(y) * footprint_.Footprint.RowPitch, header.atlasWidth);
+    }
+    return static_cast<bool>(ifs);
+  }
+
+  bool Font::CreateAtlas(int width, int height) {
+    atlasWidth_  = width;
+    atlasHeight_ = height;
+
     DX12Basic*    dx12   = Renderer::GetInstance()->GetDX12Basic();
     ID3D12Device* device = dx12->GetDevice();
 
     D3D12_RESOURCE_DESC desc{};
     desc.Dimension        = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    desc.Width            = kAtlasSize;
-    desc.Height           = kAtlasSize;
+    desc.Width            = static_cast<UINT64>(width);
+    desc.Height           = static_cast<UINT>(height);
     desc.DepthOrArraySize = 1;
     desc.MipLevels        = 1;
     desc.Format           = DXGI_FORMAT_R8_UNORM;
@@ -259,43 +427,29 @@ namespace Tako {
     if (const auto it = glyphs_.find(codepoint); it != glyphs_.end()) {
       return &it->second;
     }
+    if (!info_) {
+      // 焼いていない字は、無い字の代わり（キー 0）で描く
+      return &glyphs_.find(0)->second;
+    }
     if (remainingNewGlyphs <= 0) {
       return nullptr;
     }
 
-    Glyph glyph;
-    glyph.index = stbtt_FindGlyphIndex(info_.get(), static_cast<int>(codepoint));
-
-    int advance = 0;
-    stbtt_GetGlyphHMetrics(info_.get(), glyph.index, &advance, nullptr);
-    glyph.advance = static_cast<float>(advance) * emScale_;
+    Glyph glyph = MakeGlyph(*info_, stbtt_FindGlyphIndex(info_.get(), static_cast<int>(codepoint)), emScale_);
 
     const GlyphSdf sdf = isFull_ ? GlyphSdf{} : MakeGlyphSdf(*info_, glyph.index, emScale_ * kBakeSize);
     if (!sdf.pixels.empty()) {
       --remainingNewGlyphs;
 
-      if (penX_ + sdf.width + 1 > kAtlasSize) {
-        penX_      = 1;
-        penY_     += rowHeight_ + 1;
-        rowHeight_ = 0;
-      }
-      // ponytail: アトラスは 1 枚だけ（全角で約 1100 字）。あふれた字は描かない。足りなくなったらページを増やす
-      if (penY_ + sdf.height + 1 > kAtlasSize) {
+      const auto [x, y] = TakeShelfSpace(penX_, penY_, rowHeight_, atlasWidth_, sdf.width, sdf.height);
+      // ponytail: アトラスは 1 枚だけ（全角で約 1100 字）。あふれた字は描かない。足りなくなったら、字数で高さが決まる焼き込みフォントにする
+      if (y + sdf.height + 1 > atlasHeight_) {
         isFull_ = true;
         Logger::Log("Font: the glyph atlas is full. New characters are not drawn.\n");
       }
       else {
-        for (int y = 0; y < sdf.height; ++y) {
-          std::memcpy(pixels_ + static_cast<size_t>(penY_ + y) * footprint_.Footprint.RowPitch + penX_, sdf.pixels.data() + static_cast<size_t>(y) * sdf.width, static_cast<size_t>(sdf.width));
-        }
-        const float atlas = static_cast<float>(kAtlasSize);
-        glyph.uvMin  = { static_cast<float>(penX_) / atlas, static_cast<float>(penY_) / atlas };
-        glyph.uvMax  = { static_cast<float>(penX_ + sdf.width) / atlas, static_cast<float>(penY_ + sdf.height) / atlas };
-        glyph.offset = { static_cast<float>(sdf.offsetX) / kBakeSize, static_cast<float>(sdf.offsetY) / kBakeSize };
-        glyph.size   = { static_cast<float>(sdf.width) / kBakeSize, static_cast<float>(sdf.height) / kBakeSize };
-
-        penX_          += sdf.width + 1;
-        rowHeight_      = (std::max)(rowHeight_, sdf.height);
+        PlaceGlyph(glyph, sdf, pixels_, footprint_.Footprint.RowPitch, x, y);
+        NormalizeUv(glyph, atlasWidth_, atlasHeight_);
         isUploadNeeded_ = true;
       }
     }
@@ -322,13 +476,191 @@ namespace Tako {
     source.Type            = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     source.PlacedFootprint = footprint_;
 
-    // ponytail: 全面を送る（4MB、新しい字が出たフレームだけ）。重ければ足した行だけにする
+    // ponytail: 全面を送る（フォントファイルは 4MB、新しい字が出たフレームだけ）。重ければ足した行だけにする
     dx12->GetCommandList()->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
     dx12->GetContext().Transition(atlas_, D3D12_RESOURCE_STATE_GENERIC_READ);
+
+    // 焼き込みフォントは後から字が増えないので、アトラスと同じ大きさの写しは送ったら返す
+    if (!info_) {
+      pixels_ = nullptr;
+      dx12->ReleaseAfterFrame(std::move(uploadBuffer_));
+    }
   }
 
   float Font::GetKerning(const Glyph& left, const Glyph& right) const {
-    return static_cast<float>(stbtt_GetGlyphKernAdvance(info_.get(), left.index, right.index)) * emScale_;
+    if (info_) {
+      return static_cast<float>(stbtt_GetGlyphKernAdvance(info_.get(), left.index, right.index)) * emScale_;
+    }
+    const uint32_t pair = KerningPair(left.index, right.index);
+    const auto     it   = std::ranges::lower_bound(kernings_, pair, {}, &Kerning::pair);
+    return it != kernings_.end() && it->pair == pair ? it->value : 0.0f;
   }
+
+#ifdef TAKO_EDITOR
+  bool Font::Bake(const std::filesystem::path& sourcePath, std::u32string_view characters, bool allGlyphs, const std::filesystem::path& outputPath, std::string& message,
+                  BakeProgress* progress) {
+    constexpr int kMaxAtlasHeight = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+    constexpr int kMaxCodepoint   = 0x10FFFF;
+
+    const auto    startTime = std::chrono::steady_clock::now();
+    BakeProgress  unusedProgress;
+    BakeProgress& state = progress ? *progress : unusedProgress;
+
+    const std::vector<unsigned char> fileData = ReadFile(sourcePath);
+    stbtt_fontinfo                   info{};
+    if (!InitFontInfo(info, fileData)) {
+      message = "the source is not a font file that can be read (.ttf / .otf)";
+      return false;
+    }
+    const float emScale = stbtt_ScaleForMappingEmToPixels(&info, 1.0f);
+
+    // 焼く字：重複と制御文字を除く。空白は一覧に無くても焼く（無いと、無い字の代わりの形で出る）
+    constexpr std::u32string_view kAlwaysBaked = U"\t 　";
+    std::vector<char32_t>         codes(characters.begin(), characters.end());
+    codes.insert(codes.end(), kAlwaysBaked.begin(), kAlwaysBaked.end());
+    if (allGlyphs) {
+      for (int code = U' '; code <= kMaxCodepoint; ++code) {
+        if (stbtt_FindGlyphIndex(&info, code) != 0) {
+          codes.push_back(static_cast<char32_t>(code));
+        }
+      }
+    }
+    std::ranges::sort(codes);
+    codes.erase(std::unique(codes.begin(), codes.end()), codes.end());
+    std::erase_if(codes, [](char32_t code) { return (code < U' ' && code != U'\t') || code == 0xFEFF; });
+
+    std::vector<BakedGlyph>    glyphs;
+    std::vector<unsigned char> pixels;  ///< 幅 kBakedAtlasWidth。字を置くたびに下へ伸ばす
+    int                        penX      = 1;
+    int                        penY      = 1;
+    int                        rowHeight = 0;
+
+    // グリフ番号から字を作って置く。アトラスの高さの上限を越えたら false
+    const auto bakeGlyph = [&](char32_t codepoint, int index) {
+      Glyph          glyph = MakeGlyph(info, index, emScale);
+      const GlyphSdf sdf   = MakeGlyphSdf(info, index, emScale * kBakeSize);
+      if (!sdf.pixels.empty()) {
+        const auto [x, y] = TakeShelfSpace(penX, penY, rowHeight, kBakedAtlasWidth, sdf.width, sdf.height);
+        const int bottom  = y + sdf.height + 1;
+        if (bottom > kMaxAtlasHeight) {
+          return false;
+        }
+        pixels.resize((std::max)(pixels.size(), static_cast<size_t>(bottom) * kBakedAtlasWidth));
+        PlaceGlyph(glyph, sdf, pixels.data(), kBakedAtlasWidth, x, y);
+      }
+      glyphs.push_back({ codepoint, glyph });
+      return true;
+    };
+
+    // 無い字の代わり（キー 0）。フォントファイルは無い字をグリフ番号 0 の形で描くので、文字コードを通さず番号 0 から作る
+    bakeGlyph(0, 0);
+
+    state.step  = "Glyphs";
+    state.total = static_cast<int>(codes.size());
+    int missingCount = 0;
+    for (const char32_t code : codes) {
+      if (state.isCanceled) {
+        message = "canceled";
+        return false;
+      }
+      const int index = stbtt_FindGlyphIndex(&info, static_cast<int>(code));
+      if (index == 0) {
+        // 選ばれていないのに足した空白は、無くても数えない
+        if (kAlwaysBaked.find(code) == std::u32string_view::npos) {
+          ++missingCount;
+        }
+      }
+      else if (!bakeGlyph(code, index)) {
+        message = std::format("too many characters: the atlas would be taller than {} px. Select fewer characters", kMaxAtlasHeight);
+        return false;
+      }
+      ++state.done;
+    }
+
+    const int atlasHeight = penY + rowHeight + 1;
+    pixels.resize(static_cast<size_t>(atlasHeight) * kBakedAtlasWidth);
+    for (BakedGlyph& baked : glyphs) {
+      NormalizeUv(baked.glyph, kBakedAtlasWidth, atlasHeight);
+    }
+
+    // カーニング：焼いた字の全ての組を引き、0 でない物だけ持つ。番号の昇順に回すので、pair の昇順に並ぶ
+    std::vector<Kerning> kernings;
+    if (info.gpos || info.kern) {
+      std::vector<int> indices;
+      indices.reserve(glyphs.size());
+      for (const BakedGlyph& baked : glyphs) {
+        indices.push_back(baked.glyph.index);
+      }
+      std::ranges::sort(indices);
+      indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
+
+      state.done  = 0;
+      state.total = static_cast<int>(indices.size());
+      state.step  = "Kerning";
+      for (const int left : indices) {
+        if (state.isCanceled) {
+          message = "canceled";
+          return false;
+        }
+        for (const int right : indices) {
+          if (const int advance = stbtt_GetGlyphKernAdvance(&info, left, right)) {
+            kernings.push_back({ KerningPair(left, right), static_cast<float>(advance) * emScale });
+          }
+        }
+        ++state.done;
+      }
+    }
+
+    int ascent  = 0;
+    int descent = 0;
+    int lineGap = 0;
+    stbtt_GetFontVMetrics(&info, &ascent, &descent, &lineGap);
+
+    BakedHeader header{};
+    std::memcpy(header.magic, kBakedMagic, sizeof(kBakedMagic));
+    header.version      = kBakedVersion;
+    header.bakeSize     = kBakeSize;
+    header.spread       = kSpread;
+    header.ascent       = static_cast<float>(ascent) * emScale;
+    header.descent      = static_cast<float>(descent) * emScale;
+    header.lineGap      = static_cast<float>(lineGap) * emScale;
+    header.atlasWidth   = kBakedAtlasWidth;
+    header.atlasHeight  = static_cast<uint32_t>(atlasHeight);
+    header.glyphCount   = static_cast<uint32_t>(glyphs.size());
+    header.kerningCount = static_cast<uint32_t>(kernings.size());
+
+    // 途中まで書いたファイルを読まれないよう、別の名前で書き終えてから置き換える
+    state.step = "Writing";
+    std::filesystem::path temporaryPath = outputPath;
+    temporaryPath += L".tmp";
+    {
+      std::ofstream ofs(temporaryPath, std::ios::binary);
+      ofs.write(reinterpret_cast<const char*>(&header), sizeof(header));
+      ofs.write(reinterpret_cast<const char*>(glyphs.data()), static_cast<std::streamsize>(glyphs.size() * sizeof(BakedGlyph)));
+      ofs.write(reinterpret_cast<const char*>(kernings.data()), static_cast<std::streamsize>(kernings.size() * sizeof(Kerning)));
+      ofs.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixels.size()));
+      if (!ofs) {
+        message = "could not write the file";
+        return false;
+      }
+    }
+    std::error_code error;
+    std::filesystem::rename(temporaryPath, outputPath, error);
+    if (error) {
+      std::filesystem::remove(temporaryPath, error);
+      message = "could not replace the file (is it open in another program?)";
+      return false;
+    }
+
+    const std::chrono::duration<float> elapsed = std::chrono::steady_clock::now() - startTime;
+    message = std::format("{:.1f} s, {} characters ({} are not in the font), atlas {}x{}, {} kerning pairs", elapsed.count(), glyphs.size() - 1, missingCount,
+                          kBakedAtlasWidth, atlasHeight, kernings.size());
+    return true;
+  }
+
+  bool Font::IsCached(const std::string& key) {
+    return Cache().contains(key);
+  }
+#endif // TAKO_EDITOR
 
 } // namespace Tako

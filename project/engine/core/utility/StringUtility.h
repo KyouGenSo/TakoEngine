@@ -22,6 +22,13 @@ namespace Tako {
     /// <param name="str">変換元のワイド文字列</param>
     /// <returns>変換されたマルチバイト文字列</returns>
     TAKO_API std::string ConvertString(const std::wstring& str);
+
+    /// <summary>
+    /// UTF-8 の文字列を、コードポイントの列に変換
+    /// </summary>
+    /// <param name="utf8">変換元の UTF-8 の文字列</param>
+    /// <returns>コードポイントの列（サロゲートの組は 1 つにまとめる）</returns>
+    TAKO_API std::u32string ConvertToUtf32(const std::string& utf8);
   }
 
 } // namespace Tako

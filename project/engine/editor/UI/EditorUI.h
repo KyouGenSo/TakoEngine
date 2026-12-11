@@ -230,6 +230,43 @@ namespace Tako::UI {
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (std::max)(0.0f, ImGui::GetContentRegionAvail().x - width));
   }
 
+  /// <summary>
+  /// 裏で進んでいる作業を、画面の右下の小窓で知らせる（進んでいる間、毎フレーム呼ぶ）。同じフレームに 2 つ目を呼ぶと、上に積む
+  /// </summary>
+  /// <param name="id">窓の ID（"##名前"）</param>
+  /// <param name="title">1 行目。アイコンと作業の名前</param>
+  /// <param name="step">今している事。長ければバーの幅で切る</param>
+  inline void ProgressToast(const char* id, const char* title, float elapsedSeconds, const char* step) {
+    static int   stackedFrame  = -1;
+    static float stackedHeight = 0.0f;  ///< このフレームに、先に出した小窓が使った高さ
+    if (stackedFrame != ImGui::GetFrameCount()) {
+      stackedFrame  = ImGui::GetFrameCount();
+      stackedHeight = 0.0f;
+    }
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float          margin   = ImGui::GetStyle().WindowPadding.x * 2.0f;
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - margin, viewport->WorkPos.y + viewport->WorkSize.y - margin - stackedHeight), ImGuiCond_Always,
+                            ImVec2(1.0f, 1.0f));
+    ImGui::SetNextWindowViewport(viewport->ID);
+    // 下の窓のクリックを取らない
+    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+                                        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::Begin(id, nullptr, kFlags)) {
+      ImGui::Text("%s  %.1f s", title, elapsedSeconds);
+      // 全体の量が分からない作業（MSBuild は何ファイルあるかを出さない）にも使うので、割合の無い動くバーにする
+      const float width = ImGui::GetFontSize() * 20.0f;
+      ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(width, ImGui::GetFontSize() * 0.5f));
+      // パスを含む長い行で枠の幅が変わらないよう、バーの幅で切って描く
+      const ImVec2 textPos = ImGui::GetCursorScreenPos();
+      const ImVec4 clipRect(textPos.x, textPos.y, textPos.x + width, textPos.y + ImGui::GetTextLineHeight());
+      ImGui::GetWindowDrawList()->AddText(nullptr, 0.0f, textPos, ImGui::GetColorU32(ImGuiCol_TextDisabled), step, nullptr, 0.0f, &clipRect);
+      ImGui::Dummy(ImVec2(width, ImGui::GetTextLineHeight()));
+      stackedHeight += ImGui::GetWindowHeight() + ImGui::GetStyle().ItemSpacing.y;
+    }
+    ImGui::End();
+  }
+
 } // namespace Tako::UI
 
 #endif // TAKO_EDITOR

@@ -234,6 +234,11 @@ namespace Tako {
   /// <returns>全部移せたら true（元から無い物は、移せた扱い）</returns>
   TAKO_API bool MoveToRecycleBin(const std::vector<std::filesystem::path>& paths);
 
+  /// <summary>
+  /// Assets の Bake Font... で始めた焼き込みの進み具合を出し、終わったら結果を Console に書く（Assets の窓が閉じていても進むよう、毎フレーム呼ぶ）
+  /// </summary>
+  TAKO_API void DrawBakeFontProgress();
+
 } // namespace Tako
 
 #endif // TAKO_EDITOR

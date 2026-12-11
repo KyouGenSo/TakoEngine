@@ -1507,7 +1507,7 @@ namespace Tako {
       }
       ImGui::EndDragDropTarget();
     }
-    ImGui::SetItemTooltip("Put .ttf / .otf files in %s to add fonts.", Font::kDirectory);
+    ImGui::SetItemTooltip("Put .ttf / .otf files in %s to add fonts.\nTo ship a font without its file, right-click in that folder in Assets > Bake Font...", Font::kDirectory);
 
     UI::DragFloat("Size", &text.size, 0.5f, 1.0f, 1024.0f, "%.1f px");
 

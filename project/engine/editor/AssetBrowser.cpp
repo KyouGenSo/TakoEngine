@@ -15,6 +15,7 @@
 
 #include "imgui_internal.h"
 
+#include <commdlg.h>
 #include <shellapi.h>
 #include <wrl/client.h>
 
@@ -22,10 +23,12 @@
 
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <format>
 #include <fstream>
+#include <future>
 #include <map>
 #include <string_view>
 #include <system_error>
@@ -151,7 +154,7 @@ namespace Tako {
       { "PostEffectProfile", { { "resources/Json/PostEffects/" } }, { ".json" } },
       { "BehaviorTree",      { { "resources/Json/BT/" } }, { ".json" } },
       { "Sound",             { { "resources/Sound/" } }, { ".wav", ".mp3" }, true },
-      { "Font",              { { Font::kDirectory }, { EnginePaths::kEngineFonts, true } }, { ".ttf", ".otf" }, true },
+      { "Font",              { { Font::kDirectory }, { EnginePaths::kEngineFonts, true } }, { ".ttf", ".otf", Font::kBakedExtension }, true },
       { "Script",            { { "Script/" } }, { ".h", ".cpp" } },
     };
 
@@ -329,7 +332,7 @@ namespace Tako {
         // 一覧では名前が途中で切れるので、同じ名前のヘッダーとソースをアイコンで見分ける
         return HasExtension(path, { L".h", L".hpp", L".hlsli" }) ? ICON_FA_FILE_LINES : ICON_FA_FILE_CODE;
       }
-      if (HasExtension(path, { L".ttf", L".otf" })) {
+      if (HasExtension(path, { L".ttf", L".otf", L".sdffont" })) {
         return ICON_FA_FONT;
       }
       return HasExtension(path, { L".json", L".txt", L".ini" }) ? ICON_FA_FILE_LINES : ICON_FA_FILE;
@@ -689,8 +692,251 @@ namespace Tako {
     return std::ranges::none_of(paths, [&ec](const fs::path& path) { return fs::exists(path, ec); });
   }
 
+  namespace {
+
+    constexpr const char* kBakeFontPopup         = "Bake Font##AssetBrowser";
+    constexpr const char* kCharacterSetDirectory = "resources/Fonts/CharSets";  // ゲームが足す字の一覧（UTF-8 の .txt）の置き場所
+
+    /// <summary>
+    /// 焼く字の一覧 1 つ。字は、選ばれて焼くときに作る
+    /// </summary>
+    struct CharacterSet {
+      std::string                     label;
+      std::function<std::u32string()> make;
+      bool                            isSelected = false;
+    };
+
+    /// <summary>
+    /// Bake Font のモーダルで選んでいる内容
+    /// </summary>
+    struct BakeFontRequest {
+      fs::path                  source;
+      fs::path                  output;
+      bool                      allGlyphs = false;
+      std::vector<CharacterSet> sets;
+    };
+
+    /// <summary>
+    /// 別スレッドで進んでいる焼き込み
+    /// </summary>
+    struct BakeFontJob {
+      fs::path                              source;
+      fs::path                              output;
+      std::string                           message;  ///< スレッドが書き、終わってから読む
+      Font::BakeProgress                    progress;
+      std::chrono::steady_clock::time_point startTime;
+      std::future<bool>                     result;
+    };
+
+    std::optional<BakeFontRequest> pendingBakeFont;  ///< 次の DrawBakeFontPopup で開く
+    BakeFontRequest                bakeFontRequest;  ///< 開いているモーダルの内容
+    std::unique_ptr<BakeFontJob>   bakeFontJob;
+
+    const fs::path& FontRootPath() {
+      // kDirectory は末尾 "/" 付きのため、要素比較用に除く
+      static const fs::path path = fs::path(Font::kDirectory).parent_path();
+      return path;
+    }
+
+    std::u32string AsciiCharacters() {
+      std::u32string characters;
+      for (char32_t code = U' '; code <= U'~'; ++code) {
+        characters.push_back(code);
+      }
+      return characters;
+    }
+
+    /// <summary>
+    /// ImGui が持つ日本語の範囲（かな・全角の記号・常用漢字と人名用漢字）
+    /// </summary>
+    std::u32string JapaneseCharacters() {
+      std::u32string characters;
+      for (const ImWchar* range = ImGui::GetIO().Fonts->GetGlyphRangesJapanese(); range[0] != 0; range += 2) {
+        for (char32_t code = range[0]; code <= range[1]; ++code) {
+          characters.push_back(code);
+        }
+      }
+      return characters;
+    }
+
+    /// <summary>
+    /// JIS X 0208 の区（1〜94）の範囲にある字。Windows の Shift_JIS（コードページ 932）の表から引く
+    /// </summary>
+    std::u32string JisCharacters(int firstRow, int lastRow) {
+      constexpr UINT kShiftJis  = 932;
+      constexpr int  kCellCount = 94;
+
+      std::u32string characters;
+      for (int row = firstRow; row <= lastRow; ++row) {
+        for (int cell = 1; cell <= kCellCount; ++cell) {
+          // 区点 → Shift_JIS の 2 バイト
+          const int  lead     = (row - 1) / 2 + (row <= 62 ? 0x81 : 0xC1);
+          const int  trail    = row % 2 != 0 ? cell + (cell <= 63 ? 0x3F : 0x40) : cell + 0x9E;
+          const char bytes[2] = { static_cast<char>(lead), static_cast<char>(trail) };
+          wchar_t    wide[2]  = {};
+          // 字が割り当てられていない点は失敗する
+          if (MultiByteToWideChar(kShiftJis, MB_ERR_INVALID_CHARS, bytes, 2, wide, 2) == 1) {
+            characters.push_back(wide[0]);
+          }
+        }
+      }
+      return characters;
+    }
+
+    std::u32string FileCharacters(const fs::path& path) {
+      std::ifstream ifs(path, std::ios::binary);
+      return StringUtility::ConvertToUtf32(std::string(std::istreambuf_iterator<char>(ifs), {}));
+    }
+
+    /// <summary>
+    /// 元のフォントをファイル選択の窓で選ばせ、選ばれたら Bake Font のモーダルを開く
+    /// </summary>
+    /// <param name="directory">焼いたファイルを置くフォルダー</param>
+    void RequestBakeFont(const fs::path& directory) {
+      wchar_t       buffer[MAX_PATH]{};
+      OPENFILENAMEW dialog{};
+      dialog.lStructSize = sizeof(dialog);
+      dialog.hwndOwner   = WinApp::GetInstance()->GetHWnd();
+      dialog.lpstrTitle  = L"Bake Font";
+      dialog.lpstrFilter = L"Font (*.ttf;*.otf)\0*.ttf;*.otf\0";
+      dialog.lpstrFile   = buffer;
+      dialog.nMaxFile    = MAX_PATH;
+      // 作業ディレクトリが相対パスの基準なので、ダイアログに変えさせない
+      dialog.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST;
+      if (!GetOpenFileNameW(&dialog)) {
+        return;
+      }
+
+      BakeFontRequest request;
+      request.source = buffer;
+      fs::path fileName = request.source.stem();
+      fileName      += Font::kBakedExtension;
+      request.output = directory / fileName;
+
+      request.sets = {
+        { "ASCII", AsciiCharacters, true },
+        { "Japanese (kana, Joyo & Jinmeiyo kanji)", JapaneseCharacters, true },
+        { "JIS non-kanji (kana & symbols)", [] { return JisCharacters(1, 8); } },
+        { "JIS Level 1 kanji", [] { return JisCharacters(16, 47); } },
+        { "JIS Level 2 kanji", [] { return JisCharacters(48, 84); } },
+      };
+      std::error_code error;
+      for (const fs::directory_entry& entry : fs::directory_iterator(kCharacterSetDirectory, error)) {
+        if (entry.is_regular_file(error) && HasExtension(entry.path(), { L".txt" })) {
+          request.sets.push_back({ ToUtf8(entry.path().filename()), [path = entry.path()] { return FileCharacters(path); } });
+        }
+      }
+      pendingBakeFont = std::move(request);
+    }
+
+    void StartBakeFont(const BakeFontRequest& request) {
+      // 全部焼くときは、選んだ一覧を足さない（フォントに無い字として数えられるだけになる）
+      std::u32string characters;
+      if (!request.allGlyphs) {
+        for (const CharacterSet& set : request.sets) {
+          if (set.isSelected) {
+            characters += set.make();
+          }
+        }
+      }
+
+      bakeFontJob            = std::make_unique<BakeFontJob>();
+      bakeFontJob->source    = request.source;
+      bakeFontJob->output    = request.output;
+      bakeFontJob->startTime = std::chrono::steady_clock::now();
+      bakeFontJob->result = std::async(std::launch::async, [job = bakeFontJob.get(), characters = std::move(characters), allGlyphs = request.allGlyphs] {
+        return Font::Bake(job->source, characters, allGlyphs, job->output, job->message, &job->progress);
+      });
+    }
+
+    void DrawBakeFontPopup() {
+      if (pendingBakeFont) {
+        bakeFontRequest = std::move(*pendingBakeFont);
+        pendingBakeFont.reset();
+        ImGui::OpenPopup(kBakeFontPopup);
+      }
+      if (!ImGui::BeginPopupModal(kBakeFontPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+      }
+      BakeFontRequest& request = bakeFontRequest;
+
+      ImGui::TextUnformatted(ToUtf8(request.source.filename()).c_str());
+      ImGui::TextDisabled("Output: %s", ToUtf8(request.output).c_str());
+      std::error_code error;
+      if (fs::exists(request.output, error)) {
+        ImGui::TextColored(GetEditorColors().warning, "This file exists and will be replaced.");
+      }
+
+      ImGui::SeparatorText("Characters");
+      ImGui::Checkbox("All characters in the font", &request.allGlyphs);
+      ImGui::SetItemTooltip("For a font with few characters. A Japanese font has more than 10,000, which makes a very large file.");
+      ImGui::BeginDisabled(request.allGlyphs);
+      for (CharacterSet& set : request.sets) {
+        ImGui::Checkbox(set.label.c_str(), &set.isSelected);
+      }
+      ImGui::EndDisabled();
+      ImGui::TextDisabled("Characters the font does not have are skipped.");
+      ImGui::TextDisabled("Put UTF-8 .txt files in %s/ to add your own sets.", kCharacterSetDirectory);
+
+      ImGui::BeginDisabled(!request.allGlyphs && std::ranges::none_of(request.sets, &CharacterSet::isSelected));
+      const bool bake = ImGui::Button(ICON_FA_FONT "  Bake");
+      ImGui::EndDisabled();
+      ImGui::SameLine();
+      const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
+      if (bake) {
+        StartBakeFont(request);
+      }
+      if (bake || cancel) {
+        ImGui::CloseCurrentPopup();
+      }
+      ImGui::EndPopup();
+    }
+
+  } // namespace
+
+  void DrawBakeFontProgress() {
+    if (!bakeFontJob) {
+      return;
+    }
+    BakeFontJob& job = *bakeFontJob;
+    if (job.result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+      const std::chrono::duration<float> elapsed = std::chrono::steady_clock::now() - job.startTime;
+      const std::string                  step    = std::format("{} {} / {}", job.progress.step.load(), job.progress.done.load(), job.progress.total.load());
+      UI::ProgressToast("##BakeFontProgress", ICON_FA_FONT "  Baking font", elapsed.count(), step.c_str());
+      return;
+    }
+
+    const std::string name = ToUtf8(job.output.filename());
+    if (job.result.get()) {
+      LogToConsole(std::format("Baked {}: {}", name, job.message), LogType::Info);
+
+      // Release のビルドは resources を丸ごと出力へ写すので、元のフォントがその中にあると一緒に配られる
+      std::error_code error;
+      const fs::path  relative = fs::relative(job.source, kGameRoot, error);
+      if (!error && !relative.empty() && *relative.begin() != "..") {
+        LogToConsole(std::format("{} is inside {}/, so a Release build copies it into the game. Keep the source font outside the project if it must not ship",
+                                 ToUtf8(job.source.filename()), kGameRoot),
+                     LogType::Warning);
+      }
+      const std::optional<std::string> key = ToAssetValue("Font", job.output);
+      if (key && Font::IsCached(*key)) {
+        LogToConsole(std::format("{} was already loaded. Restart the editor to see the new one", name), LogType::Warning);
+      }
+    }
+    else {
+      LogToConsole(std::format("Could not bake {}: {}", name, job.message), LogType::Error);
+    }
+    bakeFontJob.reset();
+  }
+
   AssetBrowser::~AssetBrowser() {
     CloseWatches();
+
+    // 焼いている途中なら、やめさせて終わるのを待つ（スレッドを残したままプロセスを終わらせない）
+    if (bakeFontJob) {
+      bakeFontJob->progress.isCanceled = true;
+      bakeFontJob.reset();
+    }
   }
 
   void AssetBrowser::Initialize(bool* isOpen) {
@@ -1187,6 +1433,9 @@ namespace Tako {
     if (IsSameOrAncestor(kScriptRoot, currentDir_) && ImGui::MenuItem(ICON_FA_FILE_CIRCLE_PLUS "  New Script...")) {
       RequestNewScriptPopup(currentDir_.generic_string());
     }
+    if (IsSameOrAncestor(FontRootPath(), currentDir_) && ImGui::MenuItem(ICON_FA_FONT "  Bake Font...", nullptr, false, !bakeFontJob)) {
+      RequestBakeFont(currentDir_);
+    }
     if (ImGui::MenuItem(ICON_FA_FOLDER_OPEN "  Show in Explorer")) {
       OpenWithShell(currentDir_);
     }
@@ -1246,6 +1495,8 @@ namespace Tako {
       }
       ImGui::EndPopup();
     }
+
+    DrawBakeFontPopup();
   }
 
   void AssetBrowser::RequestRename(const std::filesystem::path& path) {

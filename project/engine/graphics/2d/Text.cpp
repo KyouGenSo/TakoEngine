@@ -51,20 +51,6 @@ namespace Tako {
       return IsSpace(previous) || IsWide(previous) || IsWide(current);
     }
 
-    std::u32string Decode(const std::string& utf8) {
-      const std::wstring utf16 = StringUtility::ConvertString(utf8);
-      std::u32string     codes;
-      codes.reserve(utf16.size());
-      for (size_t i = 0; i < utf16.size(); ++i) {
-        char32_t code = utf16[i];
-        if (code >= 0xD800 && code <= 0xDBFF && i + 1 < utf16.size()) {
-          code = 0x10000 + ((code - 0xD800) << 10) + (utf16[++i] - 0xDC00);
-        }
-        codes.push_back(code);
-      }
-      return codes;
-    }
-
   } // namespace
 
   Text::Text() {
@@ -75,7 +61,7 @@ namespace Tako {
     MaterialConstants& constants = material_->Constants<MaterialConstants>();
     constants.color        = color_;
     constants.outlineColor = outlineColor_;
-    constants.unitRange    = { Font::GetUnitRange(), Font::GetUnitRange() };
+    constants.unitRange    = {};
     constants.outline      = 0.0f;
     constants.padding      = 0.0f;
 
@@ -104,7 +90,8 @@ namespace Tako {
     MaterialConstants& constants = material_->Constants<MaterialConstants>();
     constants.color        = color_;
     constants.outlineColor = outlineColor_;
-    constants.outline      = std::clamp(outlineInAtlasPx / (Font::GetUnitRange() * static_cast<float>(Font::kAtlasSize)), 0.0f, kMaxOutline);
+    constants.unitRange    = font_ ? font_->GetUnitRange() : Vector2{};
+    constants.outline      = std::clamp(outlineInAtlasPx / Font::GetPixelRange(), 0.0f, kMaxOutline);
 
     const Renderer* renderer = Renderer::GetInstance();
     const Matrix4x4 world    = Mat4x4::MakeAffine({ scale_.x, scale_.y, 1.0f }, Vector3{ 0.0f, 0.0f, rotation_ }, { pos_.x, pos_.y, 0.0f });
@@ -167,7 +154,7 @@ namespace Tako {
       lineBegin = end;
     };
 
-    for (const char32_t code : Decode(layout_.string)) {
+    for (const char32_t code : StringUtility::ConvertToUtf32(layout_.string)) {
       if (code == U'\r') {
         continue;
       }

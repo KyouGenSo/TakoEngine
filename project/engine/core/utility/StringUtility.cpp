@@ -30,5 +30,19 @@ namespace Tako {
       WideCharToMultiByte(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), result.data(), sizeNeeded, NULL, NULL);
       return result;
     }
+
+    std::u32string ConvertToUtf32(const std::string& utf8) {
+      const std::wstring utf16 = ConvertString(utf8);
+      std::u32string     codes;
+      codes.reserve(utf16.size());
+      for (size_t i = 0; i < utf16.size(); ++i) {
+        char32_t code = utf16[i];
+        if (code >= 0xD800 && code <= 0xDBFF && i + 1 < utf16.size()) {
+          code = 0x10000 + ((code - 0xD800) << 10) + (utf16[++i] - 0xDC00);
+        }
+        codes.push_back(code);
+      }
+      return codes;
+    }
   }
 } // namespace Tako
