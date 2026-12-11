@@ -319,18 +319,13 @@ namespace Tako {
     void SetText(const std::string& name, const std::string& text);
 
     void SetTextFont(const std::string& name, const std::string& font);
-
     void SetTextSize(const std::string& name, float size);
-
     void SetTextAlign(const std::string& name, const Vector2& align);
-
     void SetTextLineSpacing(const std::string& name, float lineSpacing);
-
     void SetTextWrap(const std::string& name, bool wrap);
-
     void SetTextOutlineWidth(const std::string& name, float outlineWidth);
-
     void SetTextOutlineColor(const std::string& name, const Color& outlineColor);
+    void SetTextOutlineAlpha(const std::string& name, float outlineAlpha);
 
     /// <summary>
     /// テクスチャごとの共有の 9-slice を設定する。このテクスチャを 9-slice で使い、上書きしていない全要素（他のレイアウトも含む）に効く
@@ -379,6 +374,15 @@ namespace Tako {
     /// 文字の要素の文字列（文字の要素でなければ空文字）
     /// </summary>
     std::string GetText(const std::string& name) const;
+
+    std::string GetTextFont(const std::string& name) const;
+    float GetTextSize(const std::string& name) const;
+    Vector2 GetTextAlign(const std::string& name) const;
+    float GetTextLineSpacing(const std::string& name) const;
+    bool GetTextWrap(const std::string& name) const;
+    float GetTextOutlineWidth(const std::string& name) const;
+    Color GetTextOutlineColor(const std::string& name) const;
+    float GetTextOutlineAlpha(const std::string& name) const;
 
     /// <summary>
     /// 直近の Update で求めた画面矩形の左上（クライアント px）。クリックの当たり判定などに使う

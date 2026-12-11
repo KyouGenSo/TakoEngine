@@ -741,9 +741,22 @@ namespace Tako {
     }
   }
 
+  void UILayout::SetTextOutlineAlpha(const std::string& name, float outlineAlpha)
+  {
+    if (UIElement* element = Find(name); element && element->text) {
+      element->text->outlineColor.a = outlineAlpha;
+    }
+  }
+
   std::string UILayout::GetText(const std::string& name) const {
     const UIElement* element = Find(name);
     return element && element->text ? element->text->string : std::string();
+  }
+
+  float UILayout::GetTextOutlineAlpha(const std::string& name) const
+  {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->outlineColor.a : 0.0f;
   }
 
   Vector2 UILayout::GetScreenRectMin(const std::string& name) const {
