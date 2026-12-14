@@ -21,6 +21,11 @@
 
 namespace Tako {
 
+  namespace {
+    constexpr float kParticleLifeMargin     = 0.25f;  ///< フレームの境界と float の誤差で、生きている粒子を取りこぼさないための余裕（秒）
+    constexpr float kDefaultParticleMaxLife = 1.5f;   ///< EmitParticle.CS.hlsl が、寿命をランダムにしないときに付ける寿命の上限（秒）。シェーダーと合わせること
+  }
+
   std::unique_ptr<GPUParticle> GPUParticle::instance_ = nullptr;
 
   const uint32_t GPUParticle::kNumMaxParticle = 1000000;
@@ -96,10 +101,13 @@ namespace Tako {
     // エミッターの更新
     UpdateEmitter();
 
+    // 以降の値は、シミュレーションと描画だけが読む
+    if (particleLifeLeft_ <= 0.0f) {
+      return;
+    }
+
     // PerView の更新
     UpdatePerView();
-
-    SyncEmitterData();
 
     // 物理パラメータの更新
     UpdatePhysicsParams();
@@ -110,6 +118,15 @@ namespace Tako {
 
   void GPUParticle::Draw()
   {
+    if (particleLifeLeft_ <= 0.0f) {
+#ifdef TAKO_EDITOR
+      activeParticleCount_ = 0;  // Readback が止まるので、表示に古い値を残さない
+#endif
+      return;
+    }
+    // IntegrateAll が粒子の年齢に足す dt と同じ値を引く（シミュレーションを流さないフレームでは引かない）
+    particleLifeLeft_ -= perFrameData_->deltaTime;
+
     CommandContext& context       = dx12_->GetContext();
     FrameProfiler&  profiler      = dx12_->GetProfiler();
     const uint32_t  simulateScope = profiler.BeginScope("Simulate");
@@ -325,6 +342,10 @@ namespace Tako {
 #ifdef TAKO_EDITOR
   void GPUParticle::DrawForCamera(const Camera& camera, int32_t slotFilter)
   {
+    if (particleLifeLeft_ <= 0.0f) {
+      return;
+    }
+
     // UpdatePerView と同式を指定カメラで計算
     const Matrix4x4 cameraMatrix = Mat4x4::MakeAffine({ .x = 1.0f, .y = 1.0f, .z = 1.0f }, camera.GetRotate(), camera.GetTranslate());
 
@@ -471,11 +492,9 @@ namespace Tako {
     emitter->SetEmitting(false);
 
     // 解放時刻 = 現在時刻 + 粒子寿命の上限 + マージン。。
-    constexpr float kEmitterRetireMargin = 0.25f;   // フレーム境界の取りこぼし防止マージン
-    constexpr float kDefaultParticleMaxLife = 1.5f; // EmitParticle.CS.hlsl:518 の非ランダム化時デフォルト寿命上限と一致させること
     const float now = FrameTimer::GetInstance()->GetGameTime();
     const float maxLifeTime = (std::max)(emitter->GetLifeTimeRange().y, kDefaultParticleMaxLife);
-    const float freeAt = now + maxLifeTime + kEmitterRetireMargin;
+    const float freeAt = now + maxLifeTime + kParticleLifeMargin;
     retiringSlots_.emplace_back(slot, freeAt);
   }
 
@@ -575,6 +594,12 @@ namespace Tako {
         // 描画モデル未指定 (renderIndexCount==0) のエミッターはデフォルト板ポリ。
         if (emitterIndexCountData_) {
           emitterIndexCountData_[i] = (ed.renderIndexCount != 0u) ? ed.renderIndexCount : defaultQuadIndexCount_;
+        }
+        // EmitParticle.CS.hlsl の射出条件と同じ。今フレーム射出される粒子が死ぬまでの時間を確保する
+        constexpr uint32_t kEmittingFlags = EFLAG_ACTIVE | EFLAG_EMITTING;
+        if ((ed.flags & kEmittingFlags) == kEmittingFlags && ed.count > 0u) {
+          const float maxLife = (std::max)({ ed.lifeTimeRange.x, ed.lifeTimeRange.y, kDefaultParticleMaxLife });
+          particleLifeLeft_ = (std::max)(particleLifeLeft_, maxLife + kParticleLifeMargin);
         }
       }
       else {

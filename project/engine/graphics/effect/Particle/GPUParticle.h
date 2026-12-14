@@ -317,7 +317,8 @@ namespace Tako {
     static constexpr uint32_t kInvalidMeshTarget = 0xFFFFFFFFu;  ///< HLSL 側 gTargetMeshEmitterId の無効値 (非 Mesh 一括 Dispatch を示す)
 
     //基本状態
-    bool isInited_ = false;  ///< 初期化フラグ
+    bool  isInited_         = false;  ///< 初期化フラグ
+    float particleLifeLeft_ = 0.0f;   ///< 生きているパーティクルが残りうる秒数の上限。射出で延び、シミュレーションの deltaTime で減る。0 以下の間はシミュレーションと描画を省く
 
     //基盤
     DX12Basic*  dx12_       = nullptr;  ///< DirectX 12基盤クラスへのポインタ
