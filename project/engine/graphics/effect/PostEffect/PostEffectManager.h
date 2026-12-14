@@ -65,7 +65,7 @@ namespace Tako {
     /// 定義の既定値でエフェクトを本編スタックの末尾に追加する
     /// </summary>
     /// <param name="name">エフェクトの名前</param>
-    /// <param name="maskId">0 なら画面全体。それ以外は Object3d::SetMaskId が一致する描画物だけに掛ける</param>
+    /// <param name="maskId">0 なら画面全体。それ以外は Object3d::SetMaskId・UI の要素の Mask ID が一致する描画物だけに掛ける</param>
     /// <returns>インスタンスの id（未登録の名前なら 0）</returns>
     uint32_t AddEffect(std::string_view name, uint32_t maskId = 0);
 

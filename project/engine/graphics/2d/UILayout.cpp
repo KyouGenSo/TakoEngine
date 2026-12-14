@@ -178,6 +178,18 @@ namespace Tako {
       return false;
     }
 
+    /// <summary>
+    /// 自分か、一番近い親の 0 以外の maskId（どこにも無ければ 0）
+    /// </summary>
+    uint32_t EffectiveMaskId(const UIElement& element) {
+      for (const UIElement* node = &element; node; node = node->parent) {
+        if (node->maskId != 0) {
+          return node->maskId;
+        }
+      }
+      return 0;
+    }
+
     void DrawElement(const UIElement& element, int32_t sortingOrder) {
       if (!element.visible || !element.animPose.visible) {
         return;
@@ -217,6 +229,7 @@ namespace Tako {
       field("sliceOverride", element.isSliceOverridden);
       field("visible", element.visible);
       field("postEffect", element.postEffect);
+      field("maskId", element.maskId);
       field("locked", element.locked);
       // 共有の 9-slice を使う要素には書かない（共有側の値と紛れないように）
       if (element.isSliceOverridden) {
@@ -292,6 +305,7 @@ namespace Tako {
       element.slice = node.value("slice", element.slice);
       element.visible = node.value("visible", element.visible);
       element.postEffect = node.value("postEffect", element.postEffect);
+      element.maskId = node.value("maskId", element.maskId);
       element.locked = node.value("locked", element.locked);
       if (node.contains("text")) {
         element.text = node["text"].get<UIText>();
@@ -618,6 +632,12 @@ namespace Tako {
     }
   }
 
+  void UILayout::SetMaskId(const std::string& name, uint32_t maskId) {
+    if (UIElement* element = Find(name)) {
+      element->maskId = maskId;
+    }
+  }
+
   bool UILayout::IsVisible(const std::string& name) const {
     const UIElement* element = Find(name);
     return element ? element->visible : false;
@@ -691,6 +711,11 @@ namespace Tako {
   bool UILayout::IsFlipY(const std::string& name) const {
     const UIElement* element = Find(name);
     return element ? element->flipY : false;
+  }
+
+  uint32_t UILayout::GetMaskId(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element ? element->maskId : 0;
   }
 
   void UILayout::SetText(const std::string& name, const std::string& text) {
@@ -959,6 +984,7 @@ namespace Tako {
       sprite.SetTexCutSize(uvSize);
       // ポストエフェクトの前後は描画キューで決まる（kQueueOverlay 以上は後）
       sprite.GetMaterial().SetRenderQueue(UsesPostEffect(element) ? ShaderAsset::kQueueTransparent : ShaderAsset::kQueueOverlay);
+      sprite.SetMaskId(EffectiveMaskId(element));
 
       const UISlice& slice = GetEffectiveSlice(element);
       sprite.SetSlice(slice.border, scale_);
@@ -997,6 +1023,7 @@ namespace Tako {
       mesh.SetColor(Mul(element.color, element.animColor));
       mesh.SetOutline(Mul(text.outlineColor, element.animColor), text.outlineWidth);
       mesh.GetMaterial().SetRenderQueue(UsesPostEffect(element) ? ShaderAsset::kQueueTransparent : ShaderAsset::kQueueOverlay);
+      mesh.SetMaskId(EffectiveMaskId(element));
       mesh.Update();
     }
     else {

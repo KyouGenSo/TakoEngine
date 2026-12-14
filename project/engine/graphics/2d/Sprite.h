@@ -125,6 +125,11 @@ namespace Tako {
     void SetSortingOrder(int32_t sortingOrder) { sortingOrder_ = sortingOrder; }
 
     /// <summary>
+    /// 同じ maskId のポストエフェクトをこのスプライトだけに掛ける（0 なら掛けない。1〜255）
+    /// </summary>
+    void SetMaskId(uint32_t maskId) { maskId_ = maskId; }
+
+    /// <summary>
     /// 9-slice の枠幅を設定する。四隅は伸縮せず、辺と中央だけが伸びる。全要素 0 で通常描画
     /// </summary>
     /// <param name="borderTexPx">枠幅（テクスチャ px、x=左 y=上 z=右 w=下）</param>
@@ -240,6 +245,7 @@ namespace Tako {
 
     std::unique_ptr<Material> material_;
     int32_t                   sortingOrder_ = 0;
+    uint32_t                  maskId_       = 0;
 
     //9-slice の区画
     std::array<bool, kRegionCount>        regionVisible_        = { true, true, true, true, true, true, true, true, true };

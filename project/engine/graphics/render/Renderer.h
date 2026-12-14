@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -63,6 +64,15 @@ namespace Tako {
       Frustum                   frustum{};            ///< 視点の範囲。境界球がこの外にある描画物は描かない（面が 0 枚なら全部描く）
     };
 
+    /// <summary>
+    /// RenderList が描く順に並べた描画物のうち、同じ maskId が続く区間
+    /// </summary>
+    struct MaskRun {
+      uint32_t maskId = 0;  ///< 0 ならマスク無し
+      uint32_t first  = 0;  ///< DrawFilter::first・count に渡す値
+      uint32_t count  = 0;
+    };
+
   private: //構造体
     struct SortEntry {
       int32_t  queue;
@@ -112,6 +122,16 @@ namespace Tako {
     /// filter に合い、view の範囲に掛かる描画物を、描画キュー・sortingOrder・奥行きの順に並べて現在の描画先へ描く
     /// </summary>
     void RenderList(const DrawList& list, const RenderView& view, const DrawFilter& filter = {});
+
+    /// <summary>
+    /// RenderList が描く順に並べ、maskIds に含まれる maskId が続く区間と、それ以外（maskId 0 として扱う）の区間に分ける
+    /// </summary>
+    std::vector<MaskRun> GetMaskRuns(const DrawList& list, const RenderView& view, const DrawFilter& filter, std::span<const uint32_t> maskIds);
+
+    /// <summary>
+    /// filter に合う描画物が 1 つでもあるか（view の範囲は見ない）
+    /// </summary>
+    bool AnyMatches(const DrawList& list, const DrawFilter& filter) const;
 
     /// <summary>
     /// filter に合う描画物のシェーダー（Forward の全パスの PS）のどれかが name のリソースを宣言しているか
@@ -195,6 +215,11 @@ namespace Tako {
     static std::optional<int32_t> FilterQueue(const DrawItem& item, const DrawFilter& filter);
 
     /// <summary>
+    /// filter に合い、view の範囲に掛かる描画物を、RenderList が描く順に並べて sortEntries_ に入れる（filter の first・count は見ない）
+    /// </summary>
+    void SortItems(const DrawList& list, const RenderView& view, const DrawFilter& filter);
+
+    /// <summary>
     /// 視点・ライト・シャドウを現在のパイプラインへ渡す
     /// </summary>
     void BindGlobals(const RenderView& view);
@@ -227,7 +252,7 @@ namespace Tako {
     //登録
     DrawList               sceneList_;              ///< 本編の描画物（描画キューが kQueueOverlay 以上の物はポストエフェクトの後に描く）
     DrawList*              current_     = nullptr;  ///< Submit の登録先
-    std::vector<SortEntry> sortEntries_;            ///< RenderList の作業領域
+    std::vector<SortEntry> sortEntries_;            ///< SortItems の結果（RenderList・GetMaskRuns の作業領域）
     std::vector<uint8_t>   constants_;              ///< BindMaterial の作業領域（アップロード用のメモリは読むと遅いので、ここで組んでから写す）
 
     std::unordered_map<std::string, std::unique_ptr<ShaderAsset>> shaders_;

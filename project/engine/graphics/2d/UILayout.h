@@ -71,6 +71,7 @@ namespace Tako {
     bool        flipY             = false;
     bool        visible           = true;                        ///< false なら子も描画しない
     bool        postEffect        = false;                       ///< true ならポストエフェクトを掛ける（子にも掛かる）。false なら画面の UI としてポストエフェクトの後に描く
+    uint32_t    maskId            = 0;                           ///< 0 以外なら、同じ Mask ID のポストエフェクトをこの要素だけに掛ける（子にも掛かる。子が 0 以外なら子の値）
     bool        locked            = false;                       ///< エディタ専用。true ならビューポートのクリックで選ばれない
 
     //文字（保存データ）
@@ -314,6 +315,11 @@ namespace Tako {
     void SetFlip(const std::string& name, bool flipX, bool flipY);
 
     /// <summary>
+    /// 同じ Mask ID のポストエフェクトを、この要素だけに掛ける（子にも掛かる）。0 で外す（1〜255）
+    /// </summary>
+    void SetMaskId(const std::string& name, uint32_t maskId);
+
+    /// <summary>
     /// 文字の要素の文字列（UTF-8）を変える。文字の要素でなければ何もしない
     /// </summary>
     void SetText(const std::string& name, const std::string& text);
@@ -369,6 +375,11 @@ namespace Tako {
     Vector4 GetSliceBorder(const std::string& name) const;
     bool IsFlipX(const std::string& name) const;
     bool IsFlipY(const std::string& name) const;
+
+    /// <summary>
+    /// 要素に設定した Mask ID（親から受け継いだ値は含まない）
+    /// </summary>
+    uint32_t GetMaskId(const std::string& name) const;
 
     /// <summary>
     /// 文字の要素の文字列（文字の要素でなければ空文字）

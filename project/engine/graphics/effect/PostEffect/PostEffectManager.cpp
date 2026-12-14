@@ -938,7 +938,8 @@ namespace Tako {
           effect.maskId = static_cast<uint32_t>(std::clamp(maskId, 0, 255));
         }
         ImGui::SetItemTooltip("0 = whole screen. Otherwise applied to objects with the same Object3d::SetMaskId,\n"
-                              "before transparent objects and whole-screen effects (the result can spread outside the objects)");
+                              "before transparent objects and whole-screen effects (the result can spread outside the objects).\n"
+                              "Also applied to UI elements with the same Mask ID (UI Editor), in their draw order");
         if (const PropertyBlock* defaults = FindDefaults(effect.name)) {
           if (DrawMaterialValues(effect, *defaults)) {
             Resolve(effect);

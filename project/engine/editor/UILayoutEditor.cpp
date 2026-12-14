@@ -1343,6 +1343,11 @@ namespace Tako {
     ImGui::SameLine();
     ImGui::Checkbox("Post Effect", &element.postEffect);
     ImGui::SetItemTooltip("Draw before the post effects so they apply (children too).\nUnchecked draws after them as screen UI.");
+    int maskId = static_cast<int>(element.maskId);
+    if (UI::InputInt("Mask ID", &maskId)) {
+      element.maskId = static_cast<uint32_t>(std::clamp(maskId, 0, 255));
+    }
+    ImGui::SetItemTooltip("Apply the post effects with the same Mask ID to this element only (children too).\n0 = none.");
 
     if (element.text) {
       DrawTextSettings(*element.text);

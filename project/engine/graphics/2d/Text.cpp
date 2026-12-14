@@ -115,6 +115,7 @@ namespace Tako {
     item.sortingOrder    = sortingOrder_;
     item.depthSort       = false;
     item.castShadow      = false;
+    item.maskId          = maskId_;
     Renderer::GetInstance()->Submit(item);
   }
 

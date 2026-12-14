@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <string>
 
 #include <json.hpp>
 
@@ -117,13 +118,18 @@ namespace Tako {
     // maskId ごとに (0,0,0,0) の RT へ描いて（シーンの深度で隠れた部分は描かず、深度は書く）エフェクトを掛け、シーンへ重ねる。
     // 奥の背景はシーンに描いてあるので、エフェクトで描画物の外へ広がった・ずれた所にも背景が正しく出る
     for (const uint32_t& maskId : maskIds) {
+      // 画面の UI（Overlay 以上）は UI の段で掛ける。シーンの描画物が使っていない Mask ID（UI だけが使う物など）は、空のレイヤーにエフェクトを流さない
+      const DrawFilter maskFilter{ .maxQueue = ShaderAsset::kQueueOverlay, .excludeNameIds = replacedIds_, .maskIds = std::span(&maskId, 1), .postEffect = true };
+      if (!renderer->AnyMatches(scene, maskFilter)) {
+        continue;
+      }
       step(std::format("Mask {}", maskId), [&] {
         RenderTexture& layer = graph_.Acquire(RenderGraph::DescOf(sceneColor_));
         graph_.AddPass({ RenderGraph::Write(layer.resource), RenderGraph::DepthWrite(depth) }, [&] {
           dx12_->BindSceneRenderTarget({ layer.rtvHandle, sceneDsv, layer.width, layer.height, layer.format });
           const float zero[4] = {};
           context.GetCommandList()->ClearRenderTargetView(layer.rtvHandle, zero, 0, nullptr);
-          renderer->RenderList(scene, view, { .excludeNameIds = replacedIds_, .maskIds = std::span(&maskId, 1), .postEffect = true });
+          renderer->RenderList(scene, view, maskFilter);
         });
         postEffect->ExecuteMasked(frame, maskId, layer, sceneColor_);
         graph_.Release(layer);
@@ -197,7 +203,37 @@ namespace Tako {
     }
     RunPasses(RenderEvent::AfterPostProcess, frame, final_, uiDsv);
     RunPasses(RenderEvent::BeforeUI, frame, final_, uiDsv);
-    step("UI", [&] { renderer->RenderList(scene, view, { .minQueue = ShaderAsset::kQueueOverlay }); });
+    // 同じ Mask ID のエフェクトがある UI は、並び順のまま区間に分け、区間ごとに (0,0,0,0) の RT へ描いてエフェクトを掛けてから、その位置で重ねる（前後の UI との重なり順は変わらない）
+    step("UI", [&] {
+      const DrawFilter uiFilter{ .minQueue = ShaderAsset::kQueueOverlay };
+      // マスク付きのエフェクトも、表示用の色・ウィンドウ解像度で掛ける
+      PostEffectFrame uiFrame = frame;
+      uiFrame.width  = final_.width;
+      uiFrame.height = final_.height;
+      uiFrame.linear = false;
+      for (const Renderer::MaskRun& run : renderer->GetMaskRuns(scene, view, uiFilter, maskIds)) {
+        DrawFilter runFilter = uiFilter;
+        runFilter.first = run.first;
+        runFilter.count = run.count;
+        if (run.maskId == 0) {
+          renderer->RenderList(scene, view, runFilter);
+          continue;
+        }
+        const std::string  label = std::format("Mask {}", run.maskId);
+        const ProfileScope scope(profiler, label);
+        RenderTexture&     layer = graph_.Acquire(RenderGraph::DescOf(final_));
+        graph_.AddPass({ RenderGraph::Write(layer.resource), RenderGraph::DepthWrite(depth) }, [&] {
+          dx12_->BindSceneRenderTarget({ layer.rtvHandle, uiDsv, layer.width, layer.height, layer.format });
+          const float zero[4] = {};
+          context.GetCommandList()->ClearRenderTargetView(layer.rtvHandle, zero, 0, nullptr);
+          renderer->RenderList(scene, view, runFilter);
+        });
+        postEffect->ExecuteMasked(uiFrame, run.maskId, layer, final_);
+        graph_.Release(layer);
+        context.Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        dx12_->BindSceneRenderTarget({ final_.rtvHandle, uiDsv, final_.width, final_.height, final_.format });
+      }
+    });
     RunPasses(RenderEvent::AfterUI, frame, final_, uiDsv);
   }
 

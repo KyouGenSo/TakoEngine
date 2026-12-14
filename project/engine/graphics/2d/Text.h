@@ -95,6 +95,11 @@ namespace Tako {
     /// </summary>
     void SetSortingOrder(int32_t sortingOrder) { sortingOrder_ = sortingOrder; }
 
+    /// <summary>
+    /// 同じ maskId のポストエフェクトをこの文字だけに掛ける（0 なら掛けない。1〜255）
+    /// </summary>
+    void SetMaskId(uint32_t maskId) { maskId_ = maskId; }
+
     //================================================
     //Getter
     //================================================
@@ -120,13 +125,14 @@ namespace Tako {
     uint32_t capacity_  = 0;        ///< バッファに入る四角の数
 
     //毎フレーム変えてよい値
-    Vector2 pos_          = {};
-    float   rotation_     = 0.0f;                        ///< ラジアン
-    Vector2 scale_        = { 1.0f, 1.0f };
-    Color   color_        = { 1.0f, 1.0f, 1.0f, 1.0f };
-    Color   outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
-    float   outlineWidth_ = 0.0f;
-    int32_t sortingOrder_ = 0;
+    Vector2  pos_          = {};
+    float    rotation_     = 0.0f;                        ///< ラジアン
+    Vector2  scale_        = { 1.0f, 1.0f };
+    Color    color_        = { 1.0f, 1.0f, 1.0f, 1.0f };
+    Color    outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+    float    outlineWidth_ = 0.0f;
+    int32_t  sortingOrder_ = 0;
+    uint32_t maskId_       = 0;
 
     //バッファ
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;

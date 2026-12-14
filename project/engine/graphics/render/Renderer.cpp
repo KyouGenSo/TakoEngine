@@ -113,7 +113,7 @@ namespace Tako {
     shadow->EndShadowPass();
   }
 
-  void Renderer::RenderList(const DrawList& list, const RenderView& view, const DrawFilter& filter)
+  void Renderer::SortItems(const DrawList& list, const RenderView& view, const DrawFilter& filter)
   {
     const std::span<const DrawItem> items = list.GetItems();
     // 同じ視点で何回もパスを描くので、範囲の判定は一覧が覚えている結果を使う（空なら全部描く）
@@ -142,11 +142,20 @@ namespace Tako {
     std::stable_sort(sortEntries_.begin(), sortEntries_.end(), [](const SortEntry& a, const SortEntry& b) {
       return std::tie(a.queue, a.sortingOrder, a.depthKey) < std::tie(b.queue, b.sortingOrder, b.depthKey);
     });
+  }
+
+  void Renderer::RenderList(const DrawList& list, const RenderView& view, const DrawFilter& filter)
+  {
+    // ponytail: GetMaskRuns の区間ごとに呼ぶと、そのたびに絞り込みと並べ替えをやり直す。区間が増えて効くなら、並べた結果を区間の間で持ち回す
+    SortItems(list, view, filter);
+    const std::span<const DrawItem>  items   = list.GetItems();
+    const size_t                     first   = (std::min)(static_cast<size_t>(filter.first), sortEntries_.size());
+    const std::span<const SortEntry> entries = std::span<const SortEntry>(sortEntries_).subspan(first, (std::min)(static_cast<size_t>(filter.count), sortEntries_.size() - first));
 
     CommandContext& context = dx12_->GetContext();
     GraphicsPipelineDesc current{};
     bool hasCurrent = false;
-    for (const SortEntry& entry : sortEntries_) {
+    for (const SortEntry& entry : entries) {
       const DrawItem&      item     = items[entry.index];
       const Material&      material = filter.overrideMaterial ? *filter.overrideMaterial : *item.material;
       GraphicsPipelineDesc pipeline;
@@ -179,6 +188,28 @@ namespace Tako {
         }
       }
     }
+  }
+
+  std::vector<Renderer::MaskRun> Renderer::GetMaskRuns(const DrawList& list, const RenderView& view, const DrawFilter& filter, std::span<const uint32_t> maskIds)
+  {
+    SortItems(list, view, filter);
+    const std::span<const DrawItem> items = list.GetItems();
+    std::vector<MaskRun>            runs;
+    for (uint32_t i = 0; i < sortEntries_.size(); ++i) {
+      // 有効なエフェクトの無い maskId は、マスク無しと同じ描き方にする
+      const uint32_t itemMaskId = items[sortEntries_[i].index].maskId;
+      const uint32_t maskId     = std::ranges::find(maskIds, itemMaskId) != maskIds.end() ? itemMaskId : 0;
+      if (runs.empty() || runs.back().maskId != maskId) {
+        runs.push_back({ maskId, i, 0 });
+      }
+      ++runs.back().count;
+    }
+    return runs;
+  }
+
+  bool Renderer::AnyMatches(const DrawList& list, const DrawFilter& filter) const
+  {
+    return std::ranges::any_of(list.GetItems(), [&filter](const DrawItem& item) { return FilterQueue(item, filter).has_value(); });
   }
 
   bool Renderer::AnyDeclares(const DrawList& list, const DrawFilter& filter, const char* name) const

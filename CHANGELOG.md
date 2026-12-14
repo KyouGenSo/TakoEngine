@@ -5,6 +5,7 @@
 ### 追加・変更
 - フォントを「焼き込みフォント」（`.sdffont`）にできる。Assets の `resources/Fonts/` で右クリック > Bake Font... から `.ttf` / `.otf` を選ぶと、字の画像と字の表だけのファイルができ、元のフォントファイルを `resources` に入れずに UI の文字で使える（Unity の TextMeshPro の Static のフォントアセットに当たる）
 - 日本語の名前のフォントファイルが読めず、既定のフォントで表示されていたのを直した
+- UI Editor の要素に Mask ID の欄を追加。PostEffect Editor で同じ Mask ID にしたポストエフェクトを、その要素と子だけに掛けられる（3D の Mask ID と同じ。スクリプトからは `UILayout::SetMaskId(name, maskId)`）
 
 ## [2.1.8] - 2026-12-11
 
