@@ -778,6 +778,41 @@ namespace Tako {
     return element && element->text ? element->text->string : std::string();
   }
 
+  std::string UILayout::GetTextFont(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->font : std::string();
+  }
+
+  float UILayout::GetTextSize(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->size : 0.0f;
+  }
+
+  Vector2 UILayout::GetTextAlign(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->align : Vector2{};
+  }
+
+  float UILayout::GetTextLineSpacing(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->lineSpacing : 0.0f;
+  }
+
+  bool UILayout::GetTextWrap(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->wrap : false;
+  }
+
+  float UILayout::GetTextOutlineWidth(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->outlineWidth : 0.0f;
+  }
+
+  Color UILayout::GetTextOutlineColor(const std::string& name) const {
+    const UIElement* element = Find(name);
+    return element && element->text ? element->text->outlineColor : Color{};
+  }
+
   float UILayout::GetTextOutlineAlpha(const std::string& name) const
   {
     const UIElement* element = Find(name);
