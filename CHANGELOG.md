@@ -1,11 +1,13 @@
 # 変更履歴
 
-## [2.1.9] - 2026-12-11
+## [2.1.9] - 2026-12-15
 
 ### 追加・変更
 - フォントを「焼き込みフォント」（`.sdffont`）にできる。Assets の `resources/Fonts/` で右クリック > Bake Font... から `.ttf` / `.otf` を選ぶと、字の画像と字の表だけのファイルができ、元のフォントファイルを `resources` に入れずに UI の文字で使える（Unity の TextMeshPro の Static のフォントアセットに当たる）
 - 日本語の名前のフォントファイルが読めず、既定のフォントで表示されていたのを直した
 - UI Editor の要素に Mask ID の欄を追加。PostEffect Editor で同じ Mask ID にしたポストエフェクトを、その要素と子だけに掛けられる（3D の Mask ID と同じ。スクリプトからは `UILayout::SetMaskId(name, maskId)`）
+- UILayout に、文字の縁取りの不透明度を変える `SetTextOutlineAlpha` と、文字の設定を読む関数を追加（`GetTextFont`・`GetTextSize`・`GetTextAlign`・`GetTextLineSpacing`・`GetTextWrap`・`GetTextOutlineWidth`・`GetTextOutlineColor`・`GetTextOutlineAlpha`）
+- パーティクルが 1 つも出ていない間も、パーティクルの計算と描画にフレーム時間を使っていたのを直した（出ている間の動きと見た目は変わらない）
 
 ## [2.1.8] - 2026-12-11
 
