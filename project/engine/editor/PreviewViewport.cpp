@@ -11,6 +11,7 @@
 #include "RenderPipeline.h"
 #include "ImGuiManager.h"
 
+#include <algorithm>
 #include <cassert>
 #include <string>
 
@@ -165,7 +166,9 @@ namespace Tako {
 
   void PreviewViewport::DrawImGuiImage(bool isInteractive) const
   {
-    const ImVec2 availableSize = ImGui::GetContentRegionAvail();
+    // 分割したドックの奥にあるウィンドウは、最初のフレームだけ大きさが 0 になる。InvisibleButton は 0 を受け付けない
+    const ImVec2 regionSize = ImGui::GetContentRegionAvail();
+    const ImVec2 availableSize((std::max)(regionSize.x, 1.0f), (std::max)(regionSize.y, 1.0f));
     const float aspectRatio = GetAspect();
     ImVec2 imageSize;
     if (availableSize.x / availableSize.y > aspectRatio) {

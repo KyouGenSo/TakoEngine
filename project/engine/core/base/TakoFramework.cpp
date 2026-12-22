@@ -143,6 +143,12 @@ namespace Tako {
 
 #pragma endregion
 
+#ifdef _DEBUG
+    // 期待値は既定の重力と層の表が前提なので、プロジェクトの設定を読む前に確かめる
+    RunSceneSelfTest();
+    RunPhysicsSelfTest();
+#endif
+
     // 設定の適用先（Audio・Shadow 等）が揃ってから読み込む
     ProjectSettings::Load(dx12_.get());
 
@@ -156,11 +162,6 @@ namespace Tako {
     if (ProjectSettings::GetWindowSettings().startFullscreen) {
       ToggleFullScreen();
     }
-
-#ifdef _DEBUG
-    RunSceneSelfTest();
-    RunPhysicsSelfTest();
-#endif
 
 #ifdef TAKO_EDITOR
     // 初期コンソールログ
