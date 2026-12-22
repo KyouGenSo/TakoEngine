@@ -883,6 +883,7 @@ private: //非公開関数
 #include "Object3d.h"
 #include "ParticleSystemComponent.h"
 #include "PhysicsWorld.h"
+#include "PostEffectManager.h"
 #include "SceneManager.h"
 #include "ScriptComponent.h"
 #include "UILayout.h"
@@ -1019,10 +1020,17 @@ void ComponentSamples::UseUI() {
     Tako::UILayout& layout = ui->GetLayout();
     const int32_t score = Tako::SceneManager::GetInstance()->GetSessionData().value("score", 0);
     layout.SetText("ScoreText", "Score: " + std::to_string(score));
+    // 文字の大きさと縁取りを変える
+    layout.SetTextSize("ScoreText", 48.0f);
+    layout.SetTextOutlineWidth("ScoreText", 3.0f);
+    layout.SetTextOutlineColor("ScoreText", Tako::Color::kBlack);
     layout.SetVisible("PausePanel", false);
     layout.SetColor("StartButton", { 1.0f, 0.8f, 0.2f, 1.0f });
     // Animation Editor で作ったクリップを、要素に再生する
     layout.GetAnimator().Play("PopScale", "StartButton");
+    // Mask ID が 1 の要素だけを、白黒にする
+    layout.SetMaskId("SkillIcon", 1);
+    Tako::PostEffectManager::GetInstance()->AddEffect("GrayScale", 1);
 }
 
 void ComponentSamples::UseBehaviorTree() {

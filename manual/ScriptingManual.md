@@ -1136,7 +1136,46 @@ Light・Sky Box には、スクリプトから呼ぶ関数はありません。�
 | `SetCastShadow(castShadow)` | 影を落とす・落とさない |
 | `SetTexture(fileName)` | テクスチャを差し替える。空の文字列で、元に戻す |
 | `SetMeshVisible(name, visible)`、`GetMeshNames()` | モデルの中のメッシュを、名前で出す・隠す |
+| `SetMaskId(maskId)` | 同じ Mask ID のポストエフェクトを、この描画物だけに掛ける（1〜255。0 で解除、`std::nullopt` で上書きを外す） |
 | `GetWorldMatrix()` | ワールド行列 |
+
+#### 奥の物までの距離を使うシェーダー
+
+Queue が 3000〜3999（半透明）の描画物のピクセルシェーダーは、`Texture2D<float> gDepthTexture` を宣言すると、不透明までを描いたシーンの深度（0〜1。1 が一番奥）を読めます（Unity URP の Depth Texture に当たります）。Queue がそれ以外の描画物と、Mask ID のエフェクトが掛かっている描画物では、いつも 1 になります。
+
+次の例は、他の物との境目を滑らかに消します。Shader Editor で Object のシェーダーを作り、できた `.PS.hlsl` をこの中身に書き換えます。Queue は 3000、Blend は Alpha、Depth Write はオフにします。`fadeDistance` は、消え始める距離です。
+
+```hlsl
+#include "Object3d.hlsli"
+#include "Common.hlsli"
+#include "View.hlsli"
+
+struct Material
+{
+    float4 color;
+    float fadeDistance;
+};
+
+ConstantBuffer<Material> gMaterial : register(b0);
+ConstantBuffer<View> gView : register(b2);
+Texture2D<float4> gTexture : register(t0);
+Texture2D<float> gDepthTexture : register(t1);
+
+// 深度を、カメラからの奥行きに直す
+float ViewZ(float depth)
+{
+    float4 p = mul(float4(0.0f, 0.0f, depth, 1.0f), gView.projInverse);
+    return p.z / p.w;
+}
+
+float4 main(VertexShaderOutput input) : SV_TARGET
+{
+    float4 color = gTexture.Sample(gLinearWrap, input.texcoord) * gMaterial.color;
+    float sceneZ = ViewZ(gDepthTexture.Load(int3(input.pos.xy, 0)));
+    color.a *= saturate((sceneZ - ViewZ(input.pos.z)) / max(gMaterial.fadeDistance, 0.001f));
+    return color;
+}
+```
 
 ### Collider
 
@@ -1306,7 +1345,7 @@ Actor をオフにすると止まり、オンに戻すと（Play On Start なら
 
 | 関数 | 意味 |
 |---|---|
-| `AddEffect(name, param)` | エフェクトを足し、番号を返す（`"Bloom"` と `Tako::BloomParam` など。値の構造体は `PostEffectStruct.h`）。無い名前なら 0 |
+| `AddEffect(name, param, maskId = 0)`、`AddEffect(name, maskId = 0)` | エフェクトを足し、番号を返す（`"Bloom"` と `Tako::BloomParam` など。値の構造体は `PostEffectStruct.h`。`param` を省くと、既定の値）。`maskId` を渡すと、同じ Mask ID の物（`Object3d` と `UILayout` の `SetMaskId`）だけに掛ける。無い名前なら 0 |
 | `RemoveEffect(id)` | `AddEffect` が返した番号のエフェクトを外す |
 
 足したエフェクトは、シーンが始まるとき（シーンの切り替え・Play と Stop）と、Post Process がプロファイルを読むときに消えます。
@@ -1327,10 +1366,17 @@ Actor をオフにすると止まり、オンに戻すと（Play On Start なら
     Tako::UILayout& layout = ui->GetLayout();
     const int32_t score = Tako::SceneManager::GetInstance()->GetSessionData().value("score", 0);
     layout.SetText("ScoreText", "Score: " + std::to_string(score));
+    // 文字の大きさと縁取りを変える
+    layout.SetTextSize("ScoreText", 48.0f);
+    layout.SetTextOutlineWidth("ScoreText", 3.0f);
+    layout.SetTextOutlineColor("ScoreText", Tako::Color::kBlack);
     layout.SetVisible("PausePanel", false);
     layout.SetColor("StartButton", { 1.0f, 0.8f, 0.2f, 1.0f });
     // Animation Editor で作ったクリップを、要素に再生する
     layout.GetAnimator().Play("PopScale", "StartButton");
+    // Mask ID が 1 の要素だけを、白黒にする
+    layout.SetMaskId("SkillIcon", 1);
+    Tako::PostEffectManager::GetInstance()->AddEffect("GrayScale", 1);
 ```
 
 `UILayout`（`UILayout.h`）の、よく使う関数です。どれも、要素を名前で指します。見つからなければ、入れる関数は何もせず、読む関数は 0・`false`・空の文字列を返します。
@@ -1339,12 +1385,25 @@ Actor をオフにすると止まり、オンに戻すと（Play On Start なら
 |---|---|
 | `SetVisible(name, visible)`、`IsVisible(name)` | 要素を出す・隠す（子も一緒に） |
 | `SetText(name, text)`、`GetText(name)` | 文字の要素の文字列（UTF-8） |
+| `SetTextFont(name, font)`、`GetTextFont(name)` | フォント。`resources/Fonts/` からのパス（`"Title.sdffont"` など）。空の文字列か、読めないファイルなら、既定のフォントになる |
+| `SetTextSize(name, size)`、`GetTextSize(name)` | 文字の大きさ（基準解像度の px）。要素の矩形の大きさを変える `SetSize` とは別 |
+| `SetTextAlign(name, align)`、`GetTextAlign(name)` | 矩形の中の寄せ方。x は 0 で左・0.5 で中央・1 で右、y は 0 で上・0.5 で中央・1 で下 |
+| `SetTextLineSpacing(name, lineSpacing)`、`GetTextLineSpacing(name)` | 行送りの倍率（既定は 1） |
+| `SetTextWrap(name, wrap)`、`GetTextWrap(name)` | 矩形の幅で折り返すか |
+| `SetTextOutlineWidth(name, width)`、`GetTextOutlineWidth(name)` | 縁取りの太さ（基準解像度の px）。0 なら縁取りなし。文字の大きさの 11% ほどより太くはならない |
+| `SetTextOutlineColor(name, color)`、`GetTextOutlineColor(name)` | 縁取りの色（不透明度も入る） |
+| `SetTextOutlineAlpha(name, alpha)`、`GetTextOutlineAlpha(name)` | 縁取りの不透明度だけ |
 | `SetColor(name, color)`、`SetAlpha(name, alpha)` | 色と、不透明度 |
 | `SetPosition(name, position)`、`SetSize(name, size)` | 位置と大きさ（基準解像度の px） |
 | `SetRotation(name, rotation)` | 回転（度） |
 | `SetTexture(name, texture)` | 画像を差し替える |
+| `SetMaskId(name, maskId)`、`GetMaskId(name)` | 同じ Mask ID のポストエフェクトを、この要素だけに掛ける（1〜255。0 で外す） |
 | `GetScreenRectMin(name)`、`GetScreenRectSize(name)` | 画面上の矩形（クリックの判定などに使う） |
 | `GetAnimator()` | 要素を動かす `Tako::AnimationPlayer` |
+
+`SetText` と、`SetTextFont` などの文字の設定の関数は、文字の要素だけに効きます。画像などの要素に呼んでも、何も起きません。文字そのものの色は、`SetColor` で変えます。
+
+Mask ID は、子の要素にも掛かります。子に 0 以外の値があれば、子の値を使います。`GetMaskId` は、その要素に入れた値だけを返します（親から受け継いだ値は入りません）。エフェクトの側の Mask ID は、PostEffect Editor の欄か、`AddEffect` の最後の引数で決めます（[Post Process](#post-process)）。
 
 `AnimationPlayer`（`AnimationPlayer.h`）の関数です。Animation Editor で作ったクリップを再生します。
 
