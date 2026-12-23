@@ -55,7 +55,7 @@ namespace Tako {
 
     D3D12_RASTERIZER_DESC MakeRasterizerDesc(const RenderState& state)
     {
-      // 深度クリップは従来の各 PSO と同じく無効のまま（ゼロ初期化の値）
+      // 深度クリップは無効（ゼロ初期化の値）。平行光源の影は、near 面より手前の物を切らずに描くためにこれを使う
       D3D12_RASTERIZER_DESC desc{};
       desc.FillMode = D3D12_FILL_MODE_SOLID;
       switch (state.cull) {

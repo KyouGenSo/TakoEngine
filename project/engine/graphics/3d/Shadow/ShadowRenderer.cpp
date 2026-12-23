@@ -255,9 +255,9 @@ void ShadowRenderer::AddSlice(uint32_t sliceIndex, const Matrix4x4& viewProj, bo
     view.x       = (tileIndex % grid) * tileSize;
     view.y       = (tileIndex / grid) * tileSize;
     view.size    = tileSize;
-    // 平行光源は、範囲よりライト側にある物も影を落とす（near 面へ押し付けて描く）ので、手前の面では捨てない
+    // 平行光源は、範囲よりライト側にある物も影を落とす（深度 0 に止めて描く）ので、手前の面では捨てない
     view.frustum   = Frustum::FromViewProjection(viewProj, perspective);
-    view.constants = dx12_->GetUploadAllocator().Push(ShadowCasterConstants{ .lightViewProj = viewProj, .pancake = perspective ? 0.0f : 1.0f });
+    view.constants = dx12_->GetUploadAllocator().Push(ShadowCasterConstants{ .lightViewProj = viewProj });
     views_.push_back(view);
 
     // クリップ空間（x, y は -1〜1、y は上が正）を、アトラスの中の区画の UV へ移す

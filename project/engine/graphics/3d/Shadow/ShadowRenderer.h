@@ -100,8 +100,6 @@ namespace Tako {
     /// </summary>
     struct ShadowCasterConstants {
       Matrix4x4 lightViewProj;
-      float     pancake;  ///< 1 なら near 面より手前の頂点を near 面で止める
-      float     padding[3];
     };
 
   public: //メンバー関数
