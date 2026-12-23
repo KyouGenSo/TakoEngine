@@ -29,21 +29,23 @@ namespace Tako {
 
   private: //メンバー変数
     TPROPERTY(Edit)
-    Type    type_           = Type::Directional;
+    Type  type_                 = Type::Directional;
     TPROPERTY(Edit)
-    Color   color_          = { 1.0f, 1.0f, 1.0f, 1.0f };
+    Color color_                = { 1.0f, 1.0f, 1.0f, 1.0f };
     TPROPERTY(Edit, ClampMin = 0, Speed = 0.01)
-    float   intensity_      = 1.0f;
+    float intensity_            = 1.0f;
     TPROPERTY(Edit, Tooltip = "点光源・スポットライトの届く距離", ClampMin = 0, Speed = 0.1)
-    float   range_          = 10.0f;
+    float range_                = 10.0f;
     TPROPERTY(Edit, Tooltip = "点光源・スポットライトの減衰の強さ", ClampMin = 0, Speed = 0.01)
-    float   decay_          = 1.0f;
+    float decay_                = 1.0f;
+    TPROPERTY(Edit, Tooltip = "点光源・スポットライトを、距離の 2 乗に反比例して減衰させる（現実の光と同じ）。オンの間は Decay を使わない")
+    bool  inverseSquareFalloff_ = false;
     TPROPERTY(Edit, Angle, Tooltip = "スポットライトのコーンの半角", ClampMin = 1, ClampMax = 89)
-    float   spotAngle_      = std::numbers::pi_v<float> / 3.0f;
+    float spotAngle_            = std::numbers::pi_v<float> / 3.0f;
     TPROPERTY(Edit, Tooltip = "平行光源の影を落とす、カメラからの距離", ClampMin = 1, Speed = 1)
-    float   shadowDistance_ = 0.0f;
+    float shadowDistance_       = 0.0f;
     TPROPERTY(Edit, Tooltip = "点光源・スポットライトが影を落とすか（平行光源は常に落とす）")
-    bool    castShadow_     = false;
+    bool  castShadow_           = false;
   };
 
 } // namespace Tako

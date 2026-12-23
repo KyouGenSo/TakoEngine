@@ -6,6 +6,7 @@
 #include "Logger.h"
 #include "externals/DirectXTex/d3dx12.h"
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -16,9 +17,10 @@ namespace Tako {
   namespace {
 
     constexpr const char* kSettingsPath = "resources/Json/TextureSettings.json";
+    constexpr size_t      kMaxMipLevels = 4;
 
     // エンジンの画像のうち、色でない物
-    constexpr std::string_view kEngineDataTextures[] = { "noise0.png", "noise1.png" };
+    constexpr std::string_view kEngineDataTextures[] = { "noise0.png", "noise1.png", "flat_normal.png" };
 
   } // namespace
 
@@ -171,6 +173,7 @@ namespace Tako {
     else {
       dataTextures_.insert(fileName);
     }
+    Logger::Log("Texture %s: sRGB %s", fileName.c_str(), isColor ? "on" : "off");
 
     // 既定（色の画像）と違う物だけを書く。std::map の順なので、キーの順に並ぶ
     nlohmann::json textures = nlohmann::json::object();
@@ -239,6 +242,12 @@ namespace Tako {
     return data ? data->srvIndex : 0;
   }
 
+  uint32_t TextureManager::GetVersion(uint32_t srvIndex) const
+  {
+    const auto it = bySrv_.find(srvIndex);
+    return it != bySrv_.end() ? it->second->version : 0;
+  }
+
   const std::string& TextureManager::GetFileName(uint32_t srvIndex)
   {
     // SRV インデックスからテクスチャデータを検索
@@ -303,13 +312,15 @@ namespace Tako {
     const DXGI_FORMAT fileFormat = image.GetMetadata().format;
     image.OverrideFormat(IsColorTexture(data.fileName) ? DirectX::MakeSRGB(fileFormat) : DirectX::MakeLinear(fileFormat));
 
-    // mipmap を生成。_SRGB の形式は、DirectXTex がリニアに直してから縮める
-    DirectX::ScratchImage mipImages{};
-    if (DirectX::IsCompressed(image.GetMetadata().format)) {
+    // mipmap を生成（小さい画像は 1x1 までの段数）。_SRGB の形式は、DirectXTex がリニアに直してから縮める
+    const DirectX::TexMetadata& source    = image.GetMetadata();
+    const size_t                mipLevels = (std::min)(kMaxMipLevels, static_cast<size_t>(std::bit_width((std::max)(source.width, source.height))));
+    DirectX::ScratchImage       mipImages{};
+    if (DirectX::IsCompressed(source.format) || mipLevels == 1) {
       mipImages = std::move(image);
     }
     else {
-      hr = DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::TEX_FILTER_DEFAULT, 4, mipImages);
+      hr = DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), source, DirectX::TEX_FILTER_DEFAULT, mipLevels, mipImages);
       assert(SUCCEEDED(hr));
     }
 
@@ -317,6 +328,7 @@ namespace Tako {
     data.metadata = mipImages.GetMetadata();
     data.resource = MakeTextureResource(data.metadata);
     data.intermediateResource = UploadTextureData(data.resource, mipImages);
+    data.version = ++readCount_;
     return true;
   }
 

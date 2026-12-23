@@ -471,6 +471,9 @@
     <ClCompile Include="engine\graphics\3d\Light\Light.cpp">
       <Filter>graphics\3d\Light</Filter>
     </ClCompile>
+    <ClCompile Include="engine\graphics\3d\Light\SkyLight.cpp">
+      <Filter>graphics\3d\Light</Filter>
+    </ClCompile>
     <ClCompile Include="engine\graphics\3d\SkyBox\SkyBox.cpp">
       <Filter>graphics\3d\SkyBox</Filter>
     </ClCompile>
@@ -562,6 +565,9 @@
       <Filter>graphics\render</Filter>
     </ClCompile>
     <ClCompile Include="engine\graphics\render\RenderGraph.cpp">
+      <Filter>graphics\render</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\graphics\render\AutoExposure.cpp">
       <Filter>graphics\render</Filter>
     </ClCompile>
     <ClCompile Include="engine\graphics\render\PostProcess.cpp">
@@ -980,6 +986,9 @@
     <ClInclude Include="engine\graphics\3d\Light\Light.h">
       <Filter>graphics\3d\Light</Filter>
     </ClInclude>
+    <ClInclude Include="engine\graphics\3d\Light\SkyLight.h">
+      <Filter>graphics\3d\Light</Filter>
+    </ClInclude>
     <ClInclude Include="engine\graphics\3d\SkyBox\SkyBox.h">
       <Filter>graphics\3d\SkyBox</Filter>
     </ClInclude>
@@ -1109,6 +1118,9 @@
     <ClInclude Include="engine\graphics\render\RenderGraph.h">
       <Filter>graphics\render</Filter>
     </ClInclude>
+    <ClInclude Include="engine\graphics\render\AutoExposure.h">
+      <Filter>graphics\render</Filter>
+    </ClInclude>
     <ClInclude Include="engine\graphics\render\PostProcess.h">
       <Filter>graphics\render</Filter>
     </ClInclude>
@@ -1151,6 +1163,9 @@
       <Filter>shader\PostEffect</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\FXAA.PS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\AutoExposure.CS.hlsl">
       <Filter>shader\PostEffect</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\ToneMap.PS.hlsl">
@@ -1196,6 +1211,12 @@
       <Filter>shader\3D</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\Object3dInstanced.PS.hlsl">
+      <Filter>shader\3D</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\PBR.PS.hlsl">
+      <Filter>shader\3D</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\SkyLight.CS.hlsl">
       <Filter>shader\3D</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\Object3dInstanced.VS.hlsl">
@@ -1306,6 +1327,12 @@
       <Filter>shader</Filter>
     </None>
     <None Include="engine\resources\shaders\Light.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="engine\resources\shaders\Brdf.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="engine\resources\shaders\SkyLight.hlsli">
       <Filter>shader</Filter>
     </None>
   </ItemGroup>

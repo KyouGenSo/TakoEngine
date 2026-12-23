@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "AutoExposure.h"
 #include "RenderEvent.h"
 #include "RenderGraph.h"
 #include "ColorFunc.h"
@@ -153,11 +154,28 @@ namespace Tako {
     /// </summary>
     void SetExposure(float exposure) { toneMap_.exposure = exposure; }
 
+    /// <summary>
+    /// 画面の明るさに合わせて露出を自動で決める（既定はオフ）。オンの間、SetExposure の値は自動の値に足す補正になる
+    /// </summary>
+    void SetAutoExposure(const AutoExposureSettings& settings) { autoExposureSettings_ = settings; }
+
+    /// <summary>
+    /// 次のフレームで、自動露出を少しずつではなくすぐ合わせる（カメラやシーンを切り替えたとき）
+    /// </summary>
+    void ResetAutoExposure() { autoExposure_.Reset(); }
+
     //=========================================
     //Getter
     //=========================================
     const Color& GetClearColor() const { return clearColor_; }
     const ToneMapSettings& GetToneMap() const { return toneMap_; }
+    const AutoExposureSettings& GetAutoExposure() const { return autoExposureSettings_; }
+
+    /// <summary>
+    /// PostEffectFrame::autoExposureSrv に渡す値（自動露出がオフなら 0）
+    /// </summary>
+    uint32_t GetAutoExposureSrv() const { return autoExposureSettings_.enabled ? autoExposure_.GetSrvIndex() : 0; }
+
     RenderGraph& GetGraph() { return graph_; }
     RenderTexture& GetSceneColor() { return sceneColor_; }
     std::vector<ObjectPassSettings>& GetObjectPasses() { return objectPassSettings_; }
@@ -186,6 +204,9 @@ namespace Tako {
     uint32_t        depthSrvIndex_ = 0;                              ///< シーン深度の SRV（ポストエフェクトが読む）
     Color           clearColor_    = { 0.17f, 0.17f, 0.17f, 1.0f };  ///< sRGB。シーンへはリニアに直してクリアする
     ToneMapSettings toneMap_;
+
+    AutoExposureSettings autoExposureSettings_;
+    AutoExposure         autoExposure_;
 
     //差し込んだパス
     std::vector<InjectedPass>       passes_;

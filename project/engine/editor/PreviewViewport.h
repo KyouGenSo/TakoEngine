@@ -57,7 +57,8 @@ namespace Tako {
     /// </summary>
     /// <param name="stack">掛けるポストエフェクト（nullptr ならトーンマップだけ）</param>
     /// <param name="camera">プレビューのカメラ（深度を読むエフェクトが使う）</param>
-    void EndPass(const PostProcessStack* stack = nullptr, const Camera* camera = nullptr);
+    /// <param name="autoExposureSrv">本編と同じ自動露出を掛けるなら RenderPipeline::GetAutoExposureSrv の値</param>
+    void EndPass(const PostProcessStack* stack = nullptr, const Camera* camera = nullptr, uint32_t autoExposureSrv = 0);
 
     /// <summary>
     /// 現在の ImGui ウィンドウ残り領域へアスペクト維持レターボックスで中央配置描画する。

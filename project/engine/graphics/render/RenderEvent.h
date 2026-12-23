@@ -43,4 +43,15 @@ namespace Tako {
     float       exposure = 0.0f;               ///< 露出（EV）。1 上げると 2 倍の明るさ。トーンマップの前に掛ける
   };
 
+  /// <summary>
+  /// 画面の明るさから露出を自動で決める設定。オンの間、ToneMapSettings::exposure は自動の値に足す補正になる
+  /// </summary>
+  struct AutoExposureSettings {
+    bool  enabled   = false;
+    float minEV     = -4.0f;  ///< 自動で決める露出の下限（EV）。明るい画面をどこまで暗くするか
+    float maxEV     = 4.0f;   ///< 自動で決める露出の上限（EV）。暗い画面をどこまで明るくするか
+    float speedUp   = 3.0f;   ///< 画面が明るくなったときに慣れる速さ（1 秒あたりの EV）
+    float speedDown = 1.0f;   ///< 画面が暗くなったときに慣れる速さ（1 秒あたりの EV）
+  };
+
 } // namespace Tako

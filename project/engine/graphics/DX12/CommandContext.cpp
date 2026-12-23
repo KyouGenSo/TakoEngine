@@ -1,5 +1,6 @@
 #include "CommandContext.h"
 
+#include <algorithm>
 #include <cassert>
 #include <iterator>
 #include <string>
@@ -46,6 +47,12 @@ namespace Tako {
       }
       state_.boundMask |= 1ull << i;
     }
+  }
+
+  bool CommandContext::ShaderBinder::Uses(ShaderParamId id) const
+  {
+    assert(state_.layout && "CommandContext: ask before setting a pipeline");
+    return std::ranges::find(state_.layout->GetParameters(), id, &ShaderParameter::id) != state_.layout->GetParameters().end();
   }
 
   void CommandContext::Initialize(ID3D12Device* device, PipelineCache* pipelineCache, UploadAllocator* uploadAllocator)

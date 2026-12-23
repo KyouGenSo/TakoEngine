@@ -49,7 +49,7 @@ namespace Tako {
     }
 
     /// <summary>
-    /// マテリアルがあればそのシェーダー、無ければモデルの既定のマテリアル（生存中のものが無ければ Lit の 0）から値の並びと値を取る
+    /// マテリアルがあればそのシェーダー、無ければモデルの既定のマテリアル（生存中のものが無ければ、そのシェーダーの並びだけ）から値の並びと値を取る
     /// </summary>
     MaterialSource FindSource(const std::string& materialName, const Object3d* object, size_t meshIndex)
     {
@@ -70,8 +70,7 @@ namespace Tako {
         json values = layout->SerializeValues(base.GetConstantBytes());
         return { std::move(layout), std::move(values) };
       }
-      const ShaderAsset* lit = Renderer::GetInstance()->FindShader("Lit");
-      return lit ? MaterialSource{ .layout = library->GetLayout(*lit) } : MaterialSource{};
+      return { .layout = library->GetLayout(Renderer::GetInstance()->GetDefaultModelShader()) };
     }
 
     /// <summary>

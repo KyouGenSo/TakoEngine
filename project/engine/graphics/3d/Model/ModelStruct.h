@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <map>
@@ -45,12 +46,23 @@ namespace Tako {
 
   /// <summary>
   /// テクスチャデータ構造体
-  /// マテリアルに関連付けられたテクスチャ情報
+  /// モデルのファイルに書かれたマテリアルのテクスチャと値
   /// </summary>
   struct TextureData {
     std::string texturePath;   ///< TextureManager のキー（テクスチャが無ければ空）
     uint32_t    textureIndex;  ///< TextureManager でのインデックス
     Color       baseColor;     ///< 基本色（テクスチャと乗算される）
+
+    //PBR シェーダーだけが使う値
+    uint32_t normalTexture     = 0;              ///< 法線マップの SRV インデックス（0 なら平ら）
+    uint32_t ormTexture        = 0;              ///< r: AO、g: 粗さ、b: 金属の画像の SRV インデックス（0 なら白）
+    uint32_t emissiveTexture   = 0;              ///< 発光の画像の SRV インデックス（0 なら白）
+    float    metallic          = 0.0f;           ///< 1 なら金属
+    float    roughness         = 0.5f;           ///< 0 で鏡、1 で一番粗い
+    float    normalScale       = 1.0f;           ///< 法線マップの凹凸の強さ
+    float    occlusionStrength = 1.0f;           ///< ormTexture の AO を使う割合
+    Color    emissiveColor     = Color::kBlack;  ///< 発光の色（画像と乗算される）
+    float    emissiveIntensity = 1.0f;           ///< 発光の明るさの倍率
   };
 
   /// <summary>
@@ -97,7 +109,7 @@ namespace Tako {
 
   /// <summary>
   /// マテリアル構造体（GPU 用）
-  /// シェーダーに送信される材質パラメータ
+  /// Lit と PBR で共通の材質パラメータ。どちらのシェーダーでも描けるよう、両方の値を並べて持つ
   /// </summary>
   struct MaterialConstants
   {
@@ -105,11 +117,24 @@ namespace Tako {
     int32_t   enableLighting;     ///< ライティング有効フラグ（0=無効, 1=有効）
     float     padding1[3];        ///< 16バイトアライメント用パディング
     Matrix4x4 uvTransform;        ///< UV 座標変換行列（テクスチャアニメーション用）
-    float     shininess;          ///< 光沢度（スペキュラ反射の鋭さ）
-    float     envMapCoefficient;  ///< 環境マップの影響度（0.0〜1.0）
-    int32_t   enableHighlight;    ///< ハイライト有効フラグ
-    int32_t   enableEnvMap;       ///< 環境マップ有効フラグ
+
+    //Lit だけが使う値
+    float   shininess;          ///< 光沢度（スペキュラ反射の鋭さ）
+    float   envMapCoefficient;  ///< 環境マップの影響度（0.0〜1.0）
+    int32_t enableHighlight;    ///< ハイライト有効フラグ
+    int32_t enableEnvMap;       ///< 環境マップ有効フラグ
+
+    //PBR だけが使う値
+    float   metallic;           ///< 1 なら金属
+    float   roughness;          ///< 0 で鏡、1 で一番粗い
+    float   normalScale;        ///< 法線マップの凹凸の強さ
+    float   occlusionStrength;  ///< gOrmTexture の AO を使う割合
+    Vector3 emissiveColor;      ///< 発光の色
+    float   emissiveIntensity;  ///< 発光の明るさの倍率
   };
+
+  static_assert(offsetof(MaterialConstants, shininess) == 96 && offsetof(MaterialConstants, metallic) == 112 && sizeof(MaterialConstants) == 144,
+                "Object3d.PS.hlsl・PBR.PS.hlsl の Material と同じ並びにする");
 
   /// <summary>
   /// キーフレーム構造体（テンプレート）

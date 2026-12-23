@@ -1,6 +1,7 @@
 #include "Model.h"
 #include "ModelBasic.h"
 #include "DX12Basic.h"
+#include "MaterialLibrary.h"
 #include "TextureManager.h"
 #include "SrvManager.h"
 #include "LineRenderer.h"
@@ -12,6 +13,7 @@
 #include "Logger.h"
 #include "StringUtility.h"
 
+#include <assimp/GltfMaterial.h>
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 
@@ -136,6 +138,48 @@ namespace Tako {
         return key.starts_with(textureDir) ? key.substr(textureDir.size()) : key;
       }
       return StringUtility::ConvertString(toRelative(written).generic_wstring());
+    }
+
+    /// <summary>
+    /// モデルのファイルに書かれた、type の画像のパス（無ければ空）
+    /// </summary>
+    std::string GetTexturePath(const aiMaterial& material, aiTextureType type)
+    {
+      aiString path;
+      return material.GetTexture(type, 0, &path) == AI_SUCCESS ? path.C_Str() : std::string();
+    }
+
+    /// <summary>
+    /// PBR シェーダーが使う値と画像を読む。ファイルに無い物は、data の値のままにする
+    /// </summary>
+    /// <param name="linearColors">色がリニアで書かれたファイルか（glTF）</param>
+    void ReadPbrMaterial(const aiMaterial& material, const std::filesystem::path& modelDirectory, bool linearColors, TextureData& data)
+    {
+      material.Get(AI_MATKEY_METALLIC_FACTOR, data.metallic);
+      material.Get(AI_MATKEY_ROUGHNESS_FACTOR, data.roughness);
+      material.Get(AI_MATKEY_GLTF_TEXTURE_SCALE(aiTextureType_NORMALS, 0), data.normalScale);
+      material.Get(AI_MATKEY_GLTF_TEXTURE_STRENGTH(aiTextureType_LIGHTMAP, 0), data.occlusionStrength);
+      material.Get(AI_MATKEY_EMISSIVE_INTENSITY, data.emissiveIntensity);
+      if (aiColor3D emissive; material.Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS) {
+        const Color color(emissive.r, emissive.g, emissive.b);
+        data.emissiveColor = linearColors ? color.ToSRGB() : color;
+      }
+
+      const auto resolve = [&modelDirectory](const std::string& path, std::string_view slot) {
+        return path.empty() ? 0u : MaterialLibrary::ResolveTexture(ResolveTextureKey(modelDirectory, path), slot);
+      };
+      data.normalTexture   = resolve(GetTexturePath(material, aiTextureType_NORMALS), "gNormalTexture");
+      data.emissiveTexture = resolve(GetTexturePath(material, aiTextureType_EMISSIVE), "gEmissiveTexture");
+
+      // glTF は粗さ（g）と金属（b）を 1 枚に入れる。粗さと金属が別の画像の形式（.obj の map_Pr・map_Pm）は使わない
+      const std::string roughnessMetallic = GetTexturePath(material, aiTextureType_DIFFUSE_ROUGHNESS);
+      if (!roughnessMetallic.empty() && roughnessMetallic == GetTexturePath(material, aiTextureType_METALNESS)) {
+        data.ormTexture = resolve(roughnessMetallic, "gOrmTexture");
+        // ponytail: AO が別の画像のモデルでは、AO を使わない（r に何が入っているか決まっていない）。要るなら、読むときに 1 枚へまとめる
+        if (GetTexturePath(material, aiTextureType_LIGHTMAP) != roughnessMetallic) {
+          data.occlusionStrength = 0.0f;
+        }
+      }
     }
 
     /// <summary>
@@ -516,20 +560,15 @@ namespace Tako {
           aiString texturePath;
           material->GetTexture(aiTextureType_DIFFUSE, 0, &texturePath);
           textureData.texturePath = ResolveTextureKey(modelDirectory, texturePath.C_Str());
-
-          if (textureCache_.find(textureData.texturePath) == textureCache_.end()) {
-            TextureManager::GetInstance()->LoadTexture(textureData.texturePath);
-            textureData.textureIndex = TextureManager::GetInstance()->GetSRVIndex(textureData.texturePath);
-            textureCache_[textureData.texturePath] = textureData;
-          }
-          else {
-            textureData = textureCache_[textureData.texturePath];
-          }
+          TextureManager::GetInstance()->LoadTexture(textureData.texturePath);
+          textureData.textureIndex = TextureManager::GetInstance()->GetSRVIndex(textureData.texturePath);
         }
         else {
           textureData.texturePath = "";
           textureData.textureIndex = TextureManager::GetInstance()->GetEngineDefaultSRVIndex("white.dds");
         }
+
+        ReadPbrMaterial(*material, modelDirectory, linearColors, textureData);
       }
 
       // メッシュデータの保存
@@ -562,7 +601,6 @@ namespace Tako {
     newModel->hasAnimation_ = this->hasAnimation_;
     newModel->hasSkeleton_ = this->hasSkeleton_;
     newModel->rootNode_ = this->rootNode_;
-    newModel->textureCache_ = this->textureCache_;
     newModel->meshSkinClusterData_ = this->meshSkinClusterData_;
     newModel->expandState_ = this->expandState_;
     newModel->hoveredJointIndex_ = this->hoveredJointIndex_;

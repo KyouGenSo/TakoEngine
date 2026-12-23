@@ -483,6 +483,7 @@ namespace Tako {
     tm->LoadEngineDefault("ring.png");
     tm->LoadEngineDefault("my_skybox.dds");
     tm->LoadEngineDefault("noise0.png");
+    tm->LoadEngineDefault("flat_normal.png");
 
     ModelManager* mm = ModelManager::GetInstance();
     mm->LoadEngineModel("sphere.gltf");

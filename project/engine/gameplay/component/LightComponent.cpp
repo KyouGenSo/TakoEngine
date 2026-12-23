@@ -25,16 +25,17 @@ namespace Tako {
         ShadowRenderer::GetInstance()->SetMaxShadowDistance(shadowDistance_);
         break;
       case Type::Point:
-        light->AddPointLight({ .color = color_, .position = position, .intensity = intensity_, .radius = range_, .decay = decay_ }, castShadow_);
+        light->AddPointLight({ .color = color_, .position = position, .intensity = intensity_, .radius = range_, .decay = decay_, .inverseSquare = inverseSquareFalloff_ }, castShadow_);
         break;
       case Type::Spot:
-        light->AddSpotLight({ .color     = color_,
-                              .position  = position,
-                              .intensity = intensity_,
-                              .direction = direction,
-                              .distance  = range_,
-                              .decay     = decay_,
-                              .cosAngle  = std::cos(spotAngle_) },
+        light->AddSpotLight({ .color         = color_,
+                              .position      = position,
+                              .intensity     = intensity_,
+                              .direction     = direction,
+                              .distance      = range_,
+                              .decay         = decay_,
+                              .cosAngle      = std::cos(spotAngle_),
+                              .inverseSquare = inverseSquareFalloff_ },
                             castShadow_);
         break;
     }

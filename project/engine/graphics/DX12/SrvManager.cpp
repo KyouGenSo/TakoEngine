@@ -117,13 +117,24 @@ namespace Tako {
     dx12_->GetDevice()->CreateUnorderedAccessView(pResource, nullptr, &uavDesc, GetCPUDescriptorHandle(srvIndex));
   }
 
-  void SrvManager::CreateSRVForCubeMap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels)
+  void SrvManager::CreateUAVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, UINT mipSlice)
+  {
+    const D3D12_RESOURCE_DESC        resourceDesc = pResource->GetDesc();
+    D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc      = {};
+    uavDesc.Format = resourceDesc.Format;
+    uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+    uavDesc.Texture2DArray.MipSlice = mipSlice;
+    uavDesc.Texture2DArray.ArraySize = resourceDesc.DepthOrArraySize;
+    dx12_->GetDevice()->CreateUnorderedAccessView(pResource, nullptr, &uavDesc, GetCPUDescriptorHandle(srvIndex));
+  }
+
+  void SrvManager::CreateSRVForCubeMap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels, UINT mostDetailedMip)
   {
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
     srvDesc.Format = format;
     srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
     srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-    srvDesc.TextureCube.MostDetailedMip = 0;
+    srvDesc.TextureCube.MostDetailedMip = mostDetailedMip;
     srvDesc.TextureCube.MipLevels = mipLevels;
     srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
     dx12_->GetDevice()->CreateShaderResourceView(pResource, &srvDesc, GetCPUDescriptorHandle(srvIndex));

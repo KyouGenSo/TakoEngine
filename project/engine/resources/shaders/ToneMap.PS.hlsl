@@ -13,6 +13,17 @@ struct ToneMapParam
 ConstantBuffer<ToneMapParam> gParam : register(b0);
 Texture2D<float4> gTexture : register(t0);
 
+#ifdef AUTO_EXPOSURE
+// AutoExposure.CS.hlsl が書く値
+struct Exposure
+{
+    float ev;
+    uint valid;
+};
+
+StructuredBuffer<Exposure> gExposure : register(t1);
+#endif
+
 // Krzysztof Narkowicz の ACES の近似式。入力はリニア、出力は 0〜1
 float3 ACESFilm(float3 x)
 {
@@ -23,6 +34,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET
 {
     const float4 color = gTexture.Sample(gLinearClamp, input.texCoord);
     float3 rgb = color.rgb * gParam.exposureScale;
+#ifdef AUTO_EXPOSURE
+    rgb *= exp2(gExposure[0].ev);
+#endif
     rgb = gParam.mode == 1 ? ACESFilm(rgb) : saturate(rgb);
     rgb = LinearToSRGB(rgb);
 

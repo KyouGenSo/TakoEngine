@@ -5,6 +5,13 @@
 ### 追加・変更
 - Debug Viewport を中央以外に置いて、その区画を分割した配置で保存すると、次のエディタの起動時に ImGui のアサーションで止まっていたのを直した
 - Engine Settings > Physics の Gravity を変えたプロジェクトを Debug で開くと、起動のたびに物理の自己テストのアサーションが出ていたのを直した
+- マテリアルのシェーダーに `PBR` を追加（UE や glTF と同じ、金属・粗さの材質）。Metallic・Roughness・法線マップ・ORM（AO・粗さ・金属を 1 枚にした画像）・発光を使える。`Lit` の見た目は変わらない
+- Engine Settings > Rendering に Default Model Shader を追加。`PBR` にすると、マテリアルを付けていないモデルが、モデルのファイルの金属・粗さ・法線・AO・発光で描かれる（既定は今までの `Lit`）
+- Sky Box に Sky Light Intensity を追加。空の色と明るさが、`PBR` の描画物を照らし、映り込む（UE の Sky Light に当たる。既定は 1）
+- Light の点光源とスポットライトに Inverse Square Falloff を追加。オンにすると、距離の 2 乗に反比例して減衰する（既定はオフ。オンの間、Decay は使わない）
+- Engine Settings > Rendering に Auto Exposure を追加。画面の明るさに合わせて、露出を少しずつ自動で変える（既定はオフ。オンの間、Exposure は自動の値への補正になる）
+- 1 つのモデルの中で、同じ画像を使う色違いのマテリアルが、全部最初のマテリアルの色になっていたのを直した
+- 縦横とも 8 px より小さい画像を読むと、アサーションで止まっていたのを直した
 
 ## [2.1.9] - 2026-12-15
 

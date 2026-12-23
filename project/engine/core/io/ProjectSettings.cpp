@@ -253,8 +253,15 @@ namespace Tako {
         const auto        toneMapName = std::ranges::find_if(kToneMappingNames, [&](std::string_view name) { return name == toneMapping; });
         pipeline->SetToneMapping(toneMapName != std::end(kToneMappingNames) ? static_cast<ToneMapping>(toneMapName - std::begin(kToneMappingNames)) : ToneMapping::None);
         pipeline->SetExposure(rendering.value("Exposure", pipeline->GetToneMap().exposure));
+        const AutoExposureSettings autoExposure;
+        pipeline->SetAutoExposure({ .enabled   = rendering.value("AutoExposure", autoExposure.enabled),
+                                    .minEV     = rendering.value("AutoExposureMinEV", autoExposure.minEV),
+                                    .maxEV     = rendering.value("AutoExposureMaxEV", autoExposure.maxEV),
+                                    .speedUp   = rendering.value("AutoExposureSpeedUp", autoExposure.speedUp),
+                                    .speedDown = rendering.value("AutoExposureSpeedDown", autoExposure.speedDown) });
         Renderer* renderer = Renderer::GetInstance();
         renderer->SetFrustumCulling(rendering.value("FrustumCulling", renderer->IsFrustumCullingEnabled()));
+        renderer->SetDefaultModelShader(rendering.value("DefaultModelShader", std::string("Lit")));
 
         LoadPhysics(Section(root, "Physics"));
         LoadInput(Section(root, "Input"));
@@ -351,11 +358,12 @@ namespace Tako {
     }
 
     std::string Serialize(DX12Basic* dx12) {
-      const WindowSettings& window     = GetWindowSettings();
-      ShadowRenderer*       shadow     = ShadowRenderer::GetInstance();
-      PostEffectManager*    postEffect = PostEffectManager::GetInstance();
-      const Vector4&        clearColor = RenderPipeline::GetInstance()->GetClearColor();
-      const ToneMapSettings toneMap    = RenderPipeline::GetInstance()->GetToneMap();
+      const WindowSettings&       window       = GetWindowSettings();
+      ShadowRenderer*             shadow       = ShadowRenderer::GetInstance();
+      PostEffectManager*          postEffect   = PostEffectManager::GetInstance();
+      const Vector4&              clearColor   = RenderPipeline::GetInstance()->GetClearColor();
+      const ToneMapSettings       toneMap      = RenderPipeline::GetInstance()->GetToneMap();
+      const AutoExposureSettings& autoExposure = RenderPipeline::GetInstance()->GetAutoExposure();
 
       json root;
       root["Application"] = {
@@ -388,7 +396,13 @@ namespace Tako {
         { "RenderScale",              dx12->GetRenderScale() },
         { "ToneMapping",              kToneMappingNames[static_cast<size_t>(toneMap.mode)] },
         { "Exposure",                 toneMap.exposure },
+        { "AutoExposure",             autoExposure.enabled },
+        { "AutoExposureMinEV",        autoExposure.minEV },
+        { "AutoExposureMaxEV",        autoExposure.maxEV },
+        { "AutoExposureSpeedUp",      autoExposure.speedUp },
+        { "AutoExposureSpeedDown",    autoExposure.speedDown },
         { "FrustumCulling",           Renderer::GetInstance()->IsFrustumCullingEnabled() },
+        { "DefaultModelShader",       Renderer::GetInstance()->GetDefaultModelShader().GetName() },
       };
       root["Physics"] = SavePhysics();
       root["Input"]   = SaveInput();

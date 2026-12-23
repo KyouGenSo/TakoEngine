@@ -1,7 +1,10 @@
 // ReSharper disable CppClangTidyClangDiagnosticInvalidUtf8
 #pragma once
+#include <array>
 #include <d3d12.h>
 #include <optional>
+#include <string_view>
+#include <utility>
 #include <wrl.h>
 #include "ModelStruct.h"
 #include "Object3d.h"
@@ -19,6 +22,10 @@ namespace Tako {
   /// 頂点データ、インデックス、マテリアル、GPU スキニングを統合管理
   /// </summary>
   class TAKO_API Mesh {
+
+  public: //定数
+    /// マテリアルが画像を指定していなければ、モデルの画像で描くスロット
+    static constexpr std::array<std::string_view, 4> kModelTextureSlots = { "gTexture", "gNormalTexture", "gOrmTexture", "gEmissiveTexture" };
 
   public: //メンバー関数
 
@@ -228,6 +235,8 @@ namespace Tako {
     //マテリアル
     std::unique_ptr<Material> material_;          ///< モデルファイルから作る既定のマテリアル（Setter はこれを書き換える）
     std::shared_ptr<Material> overrideMaterial_;  ///< 描画に使う差し替え先（無ければ material_）
+
+    std::array<std::pair<ShaderParamId, uint32_t>, kModelTextureSlots.size()> modelTextures_{};  ///< kModelTextureSlots に渡すモデルの画像
 
     //バッファビュー
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView_;         ///< 頂点バッファビュー

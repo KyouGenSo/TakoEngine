@@ -18,6 +18,15 @@
 			"name":"Icosphere"
 		}
 	],
+	"materials":[
+		{
+			"name":"Default",
+			"pbrMetallicRoughness":{
+				"metallicFactor":0,
+				"roughnessFactor":0.5
+			}
+		}
+	],
 	"meshes":[
 		{
 			"name":"Icosphere",
@@ -28,7 +37,8 @@
 						"NORMAL":1,
 						"TEXCOORD_0":2
 					},
-					"indices":3
+					"indices":3,
+					"material":0
 				}
 			]
 		}

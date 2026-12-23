@@ -136,7 +136,7 @@ namespace Tako {
     Renderer::GetInstance()->SetDepthTexture(depthTexture_->srvIndex);
   }
 
-  void PreviewViewport::EndPass(const PostProcessStack* stack, const Camera* camera)
+  void PreviewViewport::EndPass(const PostProcessStack* stack, const Camera* camera, uint32_t autoExposureSrv)
   {
     if (opaqueTexture_) {
       Renderer::GetInstance()->SetOpaqueTexture(0);
@@ -152,7 +152,7 @@ namespace Tako {
     RenderPipeline*                 pipeline = RenderPipeline::GetInstance();
     RenderGraph&                    graph    = pipeline->GetGraph();
     const D3D12_GPU_VIRTUAL_ADDRESS view     = stack && camera ? Renderer::GetInstance()->MakeView(*camera, GetSize()).constants : 0;
-    const PostEffectFrame frame{ dx12_, &graph, camera, &depthBuffer_, depthSrvIndex_, width_, height_, view, true, pipeline->GetToneMap() };
+    const PostEffectFrame frame{ dx12_, &graph, camera, &depthBuffer_, depthSrvIndex_, width_, height_, view, true, pipeline->GetToneMap(), autoExposureSrv };
     if (stack) {
       stack->Execute(frame, *sceneTarget_, color_);
     }

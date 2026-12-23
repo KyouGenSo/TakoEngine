@@ -648,10 +648,20 @@ namespace Tako {
     return info.layout;
   }
 
-  uint32_t MaterialLibrary::ResolveTexture(const std::string& file)
+  uint32_t MaterialLibrary::ResolveTexture(const std::string& file, std::string_view slot)
   {
     TextureManager* textureManager = TextureManager::GetInstance();
-    return file.empty() ? textureManager->GetEngineDefaultSRVIndex("white.png") : textureManager->GetSRVIndex(file);
+    const bool      isNormal       = slot == "gNormalTexture";
+    if (!file.empty()) {
+      const uint32_t srvIndex = textureManager->GetSRVIndex(file);
+      if (textureManager->IsLoaded(file)) {
+        if (isNormal || slot == "gOrmTexture") {
+          textureManager->SetColorTexture(file, false);
+        }
+        return srvIndex;
+      }
+    }
+    return textureManager->GetEngineDefaultSRVIndex(isNormal ? "flat_normal.png" : "white.png");
   }
 
   std::vector<std::string> MaterialLibrary::GetMaterialFileNames() const
@@ -951,7 +961,7 @@ namespace Tako {
       for (const std::string& slot : slots) {
         asset.post->values.Clear(slot);
         if (const auto file = asset.textures.find(slot); file != asset.textures.end()) {
-          asset.post->values.SetTexture(slot, ResolveTexture(file->second));
+          asset.post->values.SetTexture(slot, ResolveTexture(file->second, slot));
         }
       }
       return;
@@ -967,15 +977,15 @@ namespace Tako {
       return true;
     });
 
-    // 書いていないスロットは白を仮に入れる（Mesh は、gTexture が仮のままならモデルのテクスチャで描く）
+    // 書いていないスロットには仮の画像を入れる（仮のままなら、モデルの画像がある所ではそちらで描く）
     for (const std::string& slot : slots) {
       const ShaderParamId id   = MakeShaderParamId(slot);
       const auto          file = asset.textures.find(slot);
       if (file != asset.textures.end() && !file->second.empty()) {
-        material.SetTexture(id, ResolveTexture(file->second));
+        material.SetTexture(id, ResolveTexture(file->second, slot));
       }
       else {
-        material.SetPlaceholderTexture(id, ResolveTexture(std::string()));
+        material.SetPlaceholderTexture(id, ResolveTexture({}, slot));
       }
     }
   }

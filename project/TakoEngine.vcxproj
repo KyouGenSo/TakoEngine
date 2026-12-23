@@ -276,6 +276,7 @@
     <ClCompile Include="engine\core\io\ProjectSettings.cpp" />
     <ClCompile Include="engine\core\utility\Logger.cpp" />
     <ClCompile Include="engine\graphics\3d\Light\Light.cpp" />
+    <ClCompile Include="engine\graphics\3d\Light\SkyLight.cpp" />
     <ClCompile Include="engine\core\math\RandomEngine.cpp" />
     <ClCompile Include="engine\gameplay\scene\transition\TransitionManager.cpp" />
     <ClCompile Include="engine\gameplay\scene\transition\ScaleTransition.cpp" />
@@ -327,6 +328,7 @@
     <ClCompile Include="engine\graphics\render\Material.cpp" />
     <ClCompile Include="engine\graphics\render\Renderer.cpp" />
     <ClCompile Include="engine\graphics\render\RenderGraph.cpp" />
+    <ClCompile Include="engine\graphics\render\AutoExposure.cpp" />
     <ClCompile Include="engine\graphics\render\PostProcess.cpp" />
     <ClCompile Include="engine\graphics\render\RenderPipeline.cpp" />
     <ClCompile Include="engine\graphics\render\MaterialPropertyLayout.cpp" />
@@ -475,6 +477,7 @@
     <ClInclude Include="engine\gameplay\scene\SceneManager.h" />
     <ClInclude Include="engine\core\math\Matrix3x3.h" />
     <ClInclude Include="engine\graphics\3d\Light\Light.h" />
+    <ClInclude Include="engine\graphics\3d\Light\SkyLight.h" />
     <ClInclude Include="engine\graphics\3d\Model\ModelStruct.h" />
     <ClInclude Include="engine\core\math\QuatFunc.h" />
     <ClInclude Include="engine\core\math\Transform.h" />
@@ -510,6 +513,7 @@
     <ClInclude Include="engine\graphics\render\Renderer.h" />
     <ClInclude Include="engine\graphics\render\ShaderAsset.h" />
     <ClInclude Include="engine\graphics\render\RenderGraph.h" />
+    <ClInclude Include="engine\graphics\render\AutoExposure.h" />
     <ClInclude Include="engine\graphics\render\PostProcess.h" />
     <ClInclude Include="engine\graphics\render\RenderPipeline.h" />
     <ClInclude Include="engine\graphics\render\RenderEvent.h" />
@@ -607,6 +611,9 @@
     <FxCompile Include="engine\resources\shaders\NoTex.PS.hlsl">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
+    <FxCompile Include="engine\resources\shaders\AutoExposure.CS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="engine\resources\shaders\ToneMap.PS.hlsl">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
@@ -620,6 +627,12 @@
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\Object3dInstanced.PS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\PBR.PS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\SkyLight.CS.hlsl">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\Object3dInstanced.VS.hlsl">
@@ -718,6 +731,8 @@
     <None Include="engine\resources\shaders\Common.hlsli" />
     <None Include="engine\resources\shaders\Shadow.hlsli" />
     <None Include="engine\resources\shaders\Light.hlsli" />
+    <None Include="engine\resources\shaders\Brdf.hlsli" />
+    <None Include="engine\resources\shaders\SkyLight.hlsli" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

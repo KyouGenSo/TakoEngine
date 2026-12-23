@@ -50,6 +50,11 @@ namespace Tako {
       template<class T>
       void BindConstants(ShaderParamId id, const T& data) { BindCBV(id, context_.uploadAllocator_->Push(data)); }
 
+      /// <summary>
+      /// 現在のパイプラインのシェーダーが使っている名前か
+      /// </summary>
+      bool Uses(ShaderParamId id) const;
+
     private: //メンバー関数
       friend class CommandContext;
       ShaderBinder(CommandContext& context, BindState& state, bool isCompute) : context_(context), state_(state), isCompute_(isCompute) {}

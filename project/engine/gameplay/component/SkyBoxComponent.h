@@ -24,6 +24,8 @@ namespace Tako {
   private: //メンバー変数
     TPROPERTY(Edit, Asset = "Cubemap")
     std::string texture_;
+    TPROPERTY(Edit, Tooltip = "空の光の強さ。PBR シェーダーの物だけを照らす（見える空の明るさは変わらない）", ClampMin = 0, Speed = 0.01)
+    float       skyLightIntensity_ = 1.0f;
 
     std::unique_ptr<SkyBox> skyBox_;
     std::string             appliedTexture_;

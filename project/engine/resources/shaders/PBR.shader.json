@@ -1,0 +1,21 @@
+{
+    "Name": "PBR",
+    "Properties": {
+        "metallic": [0, 1],
+        "roughness": [0, 1],
+        "normalScale": [0, 2],
+        "occlusionStrength": [0, 1],
+        "emissiveIntensity": [0, 20]
+    },
+    "Defaults": {
+        "color": [1, 1, 1, 1],
+        "enableLighting": 1,
+        "uvTransform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        "metallic": 0,
+        "roughness": 0.5,
+        "normalScale": 1,
+        "occlusionStrength": 1,
+        "emissiveColor": [0, 0, 0],
+        "emissiveIntensity": 1
+    }
+}

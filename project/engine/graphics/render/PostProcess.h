@@ -38,6 +38,8 @@ namespace Tako {
 
     bool            linear  = true;  ///< 入力がシーンの色（リニアの HDR）か。false なら表示用の色（sRGB の値。AfterPostProcess 以降）で、gParam の色をリニアに直さない
     ToneMapSettings toneMap;         ///< PostProcessStack::Execute の最後に掛ける
+
+    uint32_t autoExposureSrv = 0;  ///< トーンマップで掛ける自動露出の値（0 なら掛けない）
   };
 
   /// <summary>

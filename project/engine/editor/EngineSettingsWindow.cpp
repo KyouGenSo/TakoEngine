@@ -746,7 +746,23 @@ namespace Tako {
     if (UI::SliderFloat("Exposure", &exposure, -5.0f, 5.0f, "%.2f EV")) {
       pipeline->SetExposure(exposure);
     }
-    ImGui::SetItemTooltip("+1 EV doubles the brightness. Applied before tone mapping");
+    ImGui::SetItemTooltip("+1 EV doubles the brightness. Applied before tone mapping.\nAdded to the automatic value while Auto Exposure is on");
+    AutoExposureSettings autoExposure = pipeline->GetAutoExposure();
+    bool                 isChanged    = UI::Checkbox("Auto Exposure", &autoExposure.enabled);
+    ImGui::SetItemTooltip("Adjusts the exposure so that the average of the game view becomes middle gray");
+    if (autoExposure.enabled) {
+      isChanged |= UI::SliderFloat("Min EV", &autoExposure.minEV, -10.0f, 10.0f, "%.1f EV");
+      ImGui::SetItemTooltip("Lower limit of the automatic exposure (how far bright scenes are darkened)");
+      isChanged |= UI::SliderFloat("Max EV", &autoExposure.maxEV, -10.0f, 10.0f, "%.1f EV");
+      ImGui::SetItemTooltip("Upper limit of the automatic exposure (how far dark scenes are brightened)");
+      isChanged |= UI::SliderFloat("Speed Up", &autoExposure.speedUp, 0.0f, 20.0f, "%.1f EV/s");
+      ImGui::SetItemTooltip("Speed of adapting when the scene becomes brighter");
+      isChanged |= UI::SliderFloat("Speed Down", &autoExposure.speedDown, 0.0f, 20.0f, "%.1f EV/s");
+      ImGui::SetItemTooltip("Speed of adapting when the scene becomes darker");
+    }
+    if (isChanged) {
+      pipeline->SetAutoExposure(autoExposure);
+    }
 
     if (!isRenderScaleDirty_) {
       renderScaleEdit_ = dx12->GetRenderScale();
@@ -766,9 +782,16 @@ namespace Tako {
       }
     }
 
+    ImGui::SeparatorText("Materials");
+    Renderer* renderer = Renderer::GetInstance();
+    int       shader   = renderer->GetDefaultModelShader().GetName() == Renderer::kModelShaderNames[1] ? 1 : 0;
+    if (UI::Combo("Default Model Shader", &shader, Renderer::kModelShaderNames, IM_ARRAYSIZE(Renderer::kModelShaderNames))) {
+      renderer->SetDefaultModelShader(Renderer::kModelShaderNames[shader]);
+    }
+    ImGui::SetItemTooltip("Shader of the models that have no material asset.\nPBR uses the metallic, roughness, normal, AO and emissive of the model file");
+
     ImGui::SeparatorText("Culling");
-    Renderer* renderer       = Renderer::GetInstance();
-    bool      frustumCulling = renderer->IsFrustumCullingEnabled();
+    bool frustumCulling = renderer->IsFrustumCullingEnabled();
     if (UI::Checkbox("Frustum Culling", &frustumCulling)) {
       renderer->SetFrustumCulling(frustumCulling);
     }

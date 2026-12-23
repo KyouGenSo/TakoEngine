@@ -1,6 +1,7 @@
 #include "Mesh.h"
 #include "DX12Basic.h"
 #include "Mat4x4Func.h"
+#include "MaterialLibrary.h"
 #include "ModelBasic.h"
 #include "Renderer.h"
 #include "SrvManager.h"
@@ -157,10 +158,7 @@ namespace Tako {
     if (!item.material) {
       item.material = &GetMaterial();
     }
-    // 差し替えたマテリアルが gTexture を指定していなければ、モデルのテクスチャで描く
-    if (item.material != material_.get() && item.textureOverride == 0 && !item.material->HasTexture("gTexture"_id)) {
-      item.textureOverride = textureData_.textureIndex;
-    }
+    item.modelTextures = modelTextures_;
     item.vertexBuffer = hasSkinning_ ? &skinnedVertexBufferView_ : &vertexBufferView_;
     item.indexBuffer = &indexBufferView_;
     item.indexCount = static_cast<uint32_t>(indices_.size());
@@ -195,6 +193,7 @@ namespace Tako {
     textureData_.texturePath = fileName;
     textureData_.textureIndex = TextureManager::GetInstance()->GetSRVIndex(fileName);
     material_->SetTexture("gTexture"_id, textureData_.textureIndex);
+    modelTextures_[0].second = textureData_.textureIndex;
   }
 
   void Mesh::SetEnvironmentTexture(uint32_t envTextureIndex)
@@ -394,10 +393,16 @@ namespace Tako {
 
   void Mesh::CreateMaterialData()
   {
-    material_ = std::make_unique<Material>(Renderer::GetInstance()->FindShader("Lit"));
+    material_ = std::make_unique<Material>(&Renderer::GetInstance()->GetDefaultModelShader());
     materialData_ = &material_->Constants<MaterialConstants>();
     material_->SetTexture("gTexture"_id, textureData_.textureIndex);
     SetEnvironmentTexture(0);
+
+    const std::array<uint32_t, kModelTextureSlots.size()> images = { textureData_.textureIndex, textureData_.normalTexture, textureData_.ormTexture, textureData_.emissiveTexture };
+    for (size_t i = 0; i < images.size(); ++i) {
+      const std::string_view slot = kModelTextureSlots[i];
+      modelTextures_[i] = { MakeShaderParamId(slot), images[i] != 0 ? images[i] : MaterialLibrary::ResolveTexture({}, slot) };
+    }
 
     // マテリアルデータの初期値を書き込む
     materialData_->color = textureData_.baseColor;
@@ -407,6 +412,12 @@ namespace Tako {
     materialData_->shininess = 15.0f;
     materialData_->envMapCoefficient = 1.f;
     materialData_->enableEnvMap = false;
+    materialData_->metallic = textureData_.metallic;
+    materialData_->roughness = textureData_.roughness;
+    materialData_->normalScale = textureData_.normalScale;
+    materialData_->occlusionStrength = textureData_.occlusionStrength;
+    materialData_->emissiveColor = { textureData_.emissiveColor.r, textureData_.emissiveColor.g, textureData_.emissiveColor.b };
+    materialData_->emissiveIntensity = textureData_.emissiveIntensity;
   }
 
   void Mesh::CreateTransformation()

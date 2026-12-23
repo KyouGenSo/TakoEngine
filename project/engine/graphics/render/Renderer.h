@@ -16,6 +16,7 @@
 #include "Light.h"
 #include "Matrix4x4.h"
 #include "ShaderAsset.h"
+#include "SkyLight.h"
 #include "Vector2.h"
 
 namespace Tako {
@@ -39,6 +40,10 @@ namespace Tako {
 
   public:
     explicit Renderer(Token) {}
+
+  public: //定数
+    /// SetDefaultModelShader で選べる名前。モデルのマテリアルの値は MaterialConstants の並びなので、それを読むシェーダーだけにする
+    static constexpr const char* kModelShaderNames[] = { "Lit", "PBR" };
 
   public: //構造体
     /// <summary>
@@ -184,6 +189,11 @@ namespace Tako {
     /// </summary>
     void SetFrustumCulling(bool enabled) { frustumCulling_ = enabled; }
 
+    /// <summary>
+    /// モデルのファイルから作るマテリアルのシェーダーを、kModelShaderNames のどれかにする（他の名前なら変えない）。読み込み済みのモデルにも効く
+    /// </summary>
+    void SetDefaultModelShader(std::string_view name);
+
     //=========================================
     //Getter
     //=========================================
@@ -191,6 +201,7 @@ namespace Tako {
     DX12Basic* GetDX12Basic() const { return dx12_; }
     Camera** GetCamera() { return &camera_; }
     Light* GetLight() const { return light_.get(); }
+    SkyLight* GetSkyLight() const { return skyLight_.get(); }
     const RenderView& GetMainView() const { return mainView_; }
     DrawList& GetSceneList() { return sceneList_; }
     const Matrix4x4& GetScreenViewMatrix() const { return screenView_; }
@@ -200,6 +211,11 @@ namespace Tako {
     /// 名前で登録したシェーダー（無ければ nullptr）
     /// </summary>
     const ShaderAsset* FindShader(std::string_view name) const;
+
+    /// <summary>
+    /// モデルのファイルから作るマテリアルのシェーダー。SetDefaultModelShader は中身を替えるだけで、アドレスは変わらない
+    /// </summary>
+    const ShaderAsset& GetDefaultModelShader() const { return defaultModelShader_; }
 
     /// <summary>
     /// 登録したシェーダーの名前（名前順）
@@ -237,13 +253,14 @@ namespace Tako {
     void BindMaterial(const DrawItem& item, const Material& material, CommandContext::ShaderBinder& binder);
 
   private: //メンバー変数
-    DX12Basic*             dx12_             = nullptr;
-    Camera*                camera_           = nullptr;  ///< 本編カメラ
-    std::unique_ptr<Light> light_;
-    RenderView             mainView_{};                  ///< Update で本編カメラから作る
-    uint32_t               opaqueTextureSrv_ = 0;        ///< gOpaqueTexture（0 なら黒）
-    uint32_t               depthTextureSrv_  = 0;        ///< gDepthTexture（0 なら白）
-    bool                   frustumCulling_   = true;
+    DX12Basic*                dx12_             = nullptr;
+    Camera*                   camera_           = nullptr;  ///< 本編カメラ
+    std::unique_ptr<Light>    light_;
+    std::unique_ptr<SkyLight> skyLight_;
+    RenderView                mainView_{};                  ///< Update で本編カメラから作る
+    uint32_t                  opaqueTextureSrv_ = 0;        ///< gOpaqueTexture（0 なら黒）
+    uint32_t                  depthTextureSrv_  = 0;        ///< gDepthTexture（0 なら白）
+    bool                      frustumCulling_   = true;
 
     //スクリーン空間（スプライト）
     Matrix4x4 screenView_{};
@@ -256,7 +273,8 @@ namespace Tako {
     std::vector<uint8_t>   constants_;              ///< BindMaterial の作業領域（アップロード用のメモリは読むと遅いので、ここで組んでから写す）
 
     std::unordered_map<std::string, std::unique_ptr<ShaderAsset>> shaders_;
-    std::vector<std::unique_ptr<ShaderAsset>>                     unregisteredShaders_;  ///< 登録から外したシェーダー（マテリアルが指しているので、終了まで持つ）
+    std::vector<std::unique_ptr<ShaderAsset>>                     unregisteredShaders_;          ///< 登録から外したシェーダー（マテリアルが指しているので、終了まで持つ）
+    ShaderAsset                                                   defaultModelShader_{ "Lit" };  ///< "Lit" か "PBR" の写し
   };
 
 } // namespace Tako

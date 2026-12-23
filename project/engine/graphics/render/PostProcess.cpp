@@ -237,7 +237,14 @@ namespace Tako {
       float    padding[2];
     };
     frame.graph->AddPass({ RenderGraph::Read(source.resource), RenderGraph::Write(output.resource) }, [&] {
-      CommandContext::ShaderBinder binder = BeginFullScreen(frame, L"ToneMap.PS.hlsl", output);
+      ShaderKey key{ .file = L"ToneMap.PS.hlsl", .stage = ShaderStage::Pixel };
+      if (frame.autoExposureSrv != 0) {
+        key.defines.push_back(L"AUTO_EXPOSURE");
+      }
+      CommandContext::ShaderBinder binder = BeginFullScreen(frame, *frame.dx12->GetShaderLibrary().Get(key), output);
+      if (frame.autoExposureSrv != 0) {
+        binder.BindSRV("gExposure"_id, frame.autoExposureSrv);
+      }
       binder.BindSRV("gTexture"_id, source.srvIndex);
       binder.BindConstants("gParam"_id, ToneMapConstants{ std::exp2(frame.toneMap.exposure), static_cast<uint32_t>(frame.toneMap.mode), {} });
       DrawFullScreen(frame);

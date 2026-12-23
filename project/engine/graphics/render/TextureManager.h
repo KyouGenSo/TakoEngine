@@ -44,6 +44,7 @@ namespace Tako {
       Microsoft::WRL::ComPtr<ID3D12Resource> intermediateResource;
       uint32_t                               srvIndex             = 0;  ///< シーン用。色の画像は GPU がリニアに直して読む
       uint32_t                               rawSrvIndex          = 0;  ///< 表示用（ToRawSRV で初めて頼まれたときに作る）
+      uint32_t                               version              = 0;  ///< ファイルを読むたびに変わる番号
     };
 
   public: //メンバー関数
@@ -143,6 +144,11 @@ namespace Tako {
     uint32_t GetSRVIndex(const std::string& fileName);
 
     /// <summary>
+    /// ファイルを読むたびに変わる番号（同じ SRV インデックスのまま、中身が変わったかを調べるのに使う）。TextureManager の物でなければ 0
+    /// </summary>
+    uint32_t GetVersion(uint32_t srvIndex) const;
+
+    /// <summary>
     /// SRVIndex からテクスチャのファイル名を取得
     /// </summary>
     /// <param name="srvIndex">テクスチャの SRV インデックス</param>
@@ -236,6 +242,7 @@ namespace Tako {
     std::unordered_set<std::string>              failedFiles_;     ///< 読めなかったキー（毎フレーム読み直さない）
     std::unordered_set<std::string>              dataTextures_;    ///< 色の画像でないキー（TextureSettings.json の sRGB: false）
     std::vector<std::string>                     pendingReloads_;  ///< EndFrame で読み直すキー
+    uint32_t                                     readCount_ = 0;   ///< ファイルを読んだ回数（TextureData::version に使う）
 
   };
 

@@ -57,6 +57,7 @@ namespace Tako {
     dx12_ = dx12;
     graph_.Initialize(dx12_);
     depthSrvIndex_ = SrvManager::GetInstance()->Allocate();
+    autoExposure_.Initialize(dx12_);
     CreateRenderTargets();
   }
 
@@ -80,7 +81,7 @@ namespace Tako {
     GpuResource&                      depth      = dx12_->GetDepthStencilResource();
     const D3D12_CPU_DESCRIPTOR_HANDLE sceneDsv   = dx12_->GetMainDSVHandle();
     const DX12Basic::SceneRenderTarget sceneTarget{ sceneColor_.rtvHandle, sceneDsv, sceneColor_.width, sceneColor_.height, sceneColor_.format };
-    const PostEffectFrame frame{ dx12_, &graph_, *renderer->GetCamera(), &depth, depthSrvIndex_, sceneColor_.width, sceneColor_.height, view.constants, true, toneMap_ };
+    const PostEffectFrame frame{ dx12_, &graph_, *renderer->GetCamera(), &depth, depthSrvIndex_, sceneColor_.width, sceneColor_.height, view.constants, true, toneMap_, GetAutoExposureSrv() };
     const Color           sceneClearColor = clearColor_.ToLinear();
 
     // マスク付きのエフェクトが掛かる描画物は、本編の不透明・半透明から外して別に描く
@@ -178,6 +179,12 @@ namespace Tako {
 
     //------------------------------ ポストエフェクト ------------------------------//
     RunPasses(RenderEvent::BeforePostProcess, frame, sceneColor_, sceneDsv);
+    if (autoExposureSettings_.enabled) {
+      step("Auto Exposure", [&] { autoExposure_.Update(autoExposureSettings_, sceneColor_); });
+    }
+    else {
+      autoExposure_.Reset();
+    }
     // Post Effect をオフにした描画物は、全画面のエフェクトを掛け終えた後、拡大コピーの前にシーンの深度で前後を判定して描く。
     // ponytail: 手前の半透明・パーティクルはその画素で隠れる（Unity の After post-process と同じ）。避けるなら手前の半透明を別の RT にも描いて重ねる
     std::function<void(RenderTexture&)> drawNoPostEffect;

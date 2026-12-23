@@ -42,7 +42,7 @@ namespace Tako {
   /// resources/Materials/{name}.mat.json
   ///   { "Shader": "Hologram", "Queue": 3000, "Blend": "Add", "Cull": "None", "DepthTest": true, "DepthWrite": false, "DepthFunc": "LessEqual",
   ///     "Values": { "color": [0, 1, 1, 0.5] }, "Textures": { "gTexture": "uvChecker.png" } }
-  ///   Shader 以外は省略でき、省略した描画設定はシェーダーの値を使い（シェーダーを直すと追従する）、テクスチャは白になる（gTexture は、Mesh で描くときモデルのテクスチャになる）。
+  ///   Shader 以外は省略でき、省略した描画設定はシェーダーの値を使い（シェーダーを直すと追従する）、テクスチャは白になる（gNormalTexture は平らな法線。Mesh で描くとき、Mesh::kModelTextureSlots の名前はモデルの画像になる）。
   ///   Shader がポストエフェクトならポストエフェクトのマテリアル（UE の Post Process Material の Material Instance に相当）。
   ///   使うのは Values と Textures だけで、PostEffect Editor や PostEffectManager::AddMaterialEffect でスタックに置く。書かないテクスチャは .shader.json の Textures のまま
   /// </summary>
@@ -156,10 +156,12 @@ namespace Tako {
     std::shared_ptr<const MaterialPropertyLayout> GetLayout(const ShaderAsset& shader);
 
     /// <summary>
-    /// テクスチャを読み、SRV インデックスにする（空・見つからなければ white.png）
+    /// テクスチャを読み、SRV インデックスにする（空・見つからなければ white.png。gNormalTexture なら平らな法線の画像）。
+    /// gNormalTexture と gOrmTexture の画像は色ではないので、リニアに直さずに読む設定にする（TextureManager::SetColorTexture）
     /// </summary>
     /// <param name="file">TextureManager のキー（テクスチャフォルダからの相対パスか、EngineResources/・resources/ から始まるパス）</param>
-    static uint32_t ResolveTexture(const std::string& file);
+    /// <param name="slot">渡す先の、シェーダーの中の名前</param>
+    static uint32_t ResolveTexture(const std::string& file, std::string_view slot = {});
 
 #ifdef TAKO_EDITOR
     /// <summary>
@@ -230,7 +232,7 @@ namespace Tako {
     void ResetValues(Asset& asset, const nlohmann::json& previous);
 
     /// <summary>
-    /// レイアウトに無いテクスチャを外し、レイアウトにあって未設定のものを白にする（ポストエフェクトのマテリアルは未設定のものを .shader.json の Textures のままにする）
+    /// レイアウトに無いテクスチャを外し、レイアウトにあって未設定のものを仮の画像にする（ポストエフェクトのマテリアルは未設定のものを .shader.json の Textures のままにする）
     /// </summary>
     void FitTextures(Asset& asset) const;
 

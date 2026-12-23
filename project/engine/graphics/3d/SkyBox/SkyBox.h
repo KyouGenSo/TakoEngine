@@ -50,7 +50,7 @@ public: // メンバー関数
   void Update();
 
   /// <summary>
-  /// 描画リストへ登録する
+  /// 描画リストへ登録し、このフレームの空の光（SkyLight）にする
   /// </summary>
   void Draw();
 
@@ -60,6 +60,11 @@ public: // メンバー関数
   void SetScale(const Vector3& scale) { transform_.scale = scale; }
   void SetRotate(const Vector3& rotate) { transform_.rotate = rotate; }
   void SetTranslate(const Vector3& translate) { transform_.translate = translate; }
+
+  /// <summary>
+  /// PBR シェーダーの描画物を照らす光の強さ（見える空の明るさは変わらない。既定 1）
+  /// </summary>
+  void SetLightIntensity(float intensity) { lightIntensity_ = intensity; }
 
   /// <summary>
   /// テクスチャを差し替え（TextureManager から SRV インデックスを取得して保持）
@@ -102,7 +107,8 @@ private: // メンバ変数
 
   D3D12_INDEX_BUFFER_VIEW indexBufferView_ = {};
 
-  uint32_t textureIndex_ = 0;
+  uint32_t textureIndex_   = 0;
+  float    lightIntensity_ = 1.0f;
 };
 
 } // namespace Tako

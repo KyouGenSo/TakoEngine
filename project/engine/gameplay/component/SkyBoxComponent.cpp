@@ -26,6 +26,7 @@ namespace Tako {
     if (!hasTexture_) {
       return;
     }
+    skyBox_->SetLightIntensity(skyLightIntensity_);
     skyBox_->Update();
     skyBox_->Draw();
   }

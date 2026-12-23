@@ -64,6 +64,7 @@ void SkyBox::Draw()
   item.depthSort = false;
   item.castShadow = false;
   Renderer::GetInstance()->Submit(item);
+  Renderer::GetInstance()->GetSkyLight()->SetSky(textureIndex_, transform_.rotate, lightIntensity_);
 }
 
 void SkyBox::CreateVertexData()

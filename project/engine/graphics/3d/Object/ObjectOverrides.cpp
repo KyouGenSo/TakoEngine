@@ -61,7 +61,7 @@ namespace Tako {
       // 空のファイルはまだ指定していない欄なので当てない（white.png にしない）
       for (const auto& [slot, file] : overrides.textures) {
         if (!file.empty()) {
-          resolved.properties.SetTexture(slot, MaterialLibrary::ResolveTexture(file));
+          resolved.properties.SetTexture(slot, MaterialLibrary::ResolveTexture(file, slot));
         }
       }
       return resolved;

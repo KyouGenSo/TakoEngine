@@ -96,13 +96,22 @@ namespace Tako {
     void CreateUAV(uint32_t srvIndex, ID3D12Resource* pResource, UINT numElements, UINT structureByteStride);
 
     /// <summary>
+    /// UAV 生成(ComputeShader で書くテクスチャ用。RWTexture2DArray で、全部の配列要素に書ける)
+    /// </summary>
+    /// <param name="srvIndex">UAV を作成するインデックス</param>
+    /// <param name="pResource">テクスチャリソース</param>
+    /// <param name="mipSlice">書き込むミップマップの段</param>
+    void CreateUAVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, UINT mipSlice);
+
+    /// <summary>
     /// SRV 生成(CubeMap 用)
     /// </summary>
     /// <param name="srvIndex">SRV を作成するインデックス</param>
     /// <param name="pResource">CubeMap テクスチャリソース</param>
     /// <param name="format">テクスチャフォーマット</param>
     /// <param name="mipLevels">ミップマップレベル数</param>
-    void CreateSRVForCubeMap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels);
+    /// <param name="mostDetailedMip">シェーダーからの 0 段目にするミップマップの段</param>
+    void CreateSRVForCubeMap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels, UINT mostDetailedMip = 0);
 
     /// <summary>
     /// GraphicsRootDescriptorTable に SRV をセット

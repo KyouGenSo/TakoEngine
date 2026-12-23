@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstring>
 #include <format>
+#include <iterator>
 #include <string>
 #include <tuple>
 
@@ -37,6 +38,7 @@ namespace Tako {
 
     light_ = std::make_unique<Light>();
     light_->Initialize(dx12_);
+    skyLight_ = std::make_unique<SkyLight>(dx12_);
 
     screenView_ = Mat4x4::MakeIdentity();
     OnResize(Vector2(static_cast<float>(WinApp::clientWidth), static_cast<float>(WinApp::clientHeight)));
@@ -47,6 +49,7 @@ namespace Tako {
   void Renderer::Finalize()
   {
     light_.reset();
+    skyLight_.reset();
     instance_.reset();
   }
 
@@ -60,6 +63,9 @@ namespace Tako {
   {
     sceneList_.Clear();
     light_->BeginFrame();
+    skyLight_->BeginFrame();
+    // 元のシェーダーが .shader.json で登録し直されることがあるので、毎フレーム写す
+    SetDefaultModelShader(defaultModelShader_.GetName());
   }
 
   void Renderer::Submit(const DrawItem& item)
@@ -288,6 +294,16 @@ namespace Tako {
     return *slot;
   }
 
+  void Renderer::SetDefaultModelShader(std::string_view name)
+  {
+    const auto         toView  = [](const char* text) { return std::string_view(text); };
+    const bool         isKnown = std::ranges::find(kModelShaderNames, name, toView) != std::end(kModelShaderNames);
+    const ShaderAsset* shader  = isKnown ? FindShader(name) : nullptr;
+    if (shader) {
+      defaultModelShader_ = *shader;
+    }
+  }
+
   void Renderer::OnResize(const Vector2& size)
   {
     screenProjection_ = Mat4x4::MakeOrtho(0.0f, 0.0f, size.x, size.y, 0.0f, 100.0f);
@@ -349,6 +365,20 @@ namespace Tako {
     litShader.SetPass(ShaderPass::Forward, litInstanced, true);
     litShader.SetPass(ShaderPass::ShadowCaster, shadowCaster);
     litShader.SetPass(ShaderPass::ShadowCaster, shadowCasterInstanced, true);
+    SetDefaultModelShader("Lit");
+
+    // 金属・粗さの材質。面の色の計算だけが Lit と違う
+    GraphicsPipelineDesc pbr = lit;
+    pbr.ps = library.Get(L"PBR.PS.hlsl", ShaderStage::Pixel);
+
+    GraphicsPipelineDesc pbrInstanced = litInstanced;
+    pbrInstanced.ps = library.Get(ShaderKey{ .file = L"PBR.PS.hlsl", .stage = ShaderStage::Pixel, .defines = { L"INSTANCED" } });
+
+    ShaderAsset& pbrShader = RegisterShader("PBR");
+    pbrShader.SetPass(ShaderPass::Forward, pbr);
+    pbrShader.SetPass(ShaderPass::Forward, pbrInstanced, true);
+    pbrShader.SetPass(ShaderPass::ShadowCaster, shadowCaster);
+    pbrShader.SetPass(ShaderPass::ShadowCaster, shadowCasterInstanced, true);
 
     // 最遠面として描くので深度は書き込まない
     GraphicsPipelineDesc skyBox;
@@ -389,6 +419,7 @@ namespace Tako {
     binder.BindSRV("gOpaqueTexture"_id, opaqueTextureSrv_ != 0 ? opaqueTextureSrv_ : TextureManager::GetInstance()->GetEngineDefaultSRVIndex("black.png"));
     binder.BindSRV("gDepthTexture"_id, depthTextureSrv_ != 0 ? depthTextureSrv_ : TextureManager::GetInstance()->GetEngineDefaultSRVIndex("white.png"));
     (view.light ? view.light : light_.get())->PreDraw();
+    skyLight_->Bind();
     // シャドウマップは本編のライトから描いた物なので、自前のライトを持つ視点には渡さない
     ShadowRenderer::GetInstance()->SetShadowForMainPass(view.light == nullptr);
   }
@@ -423,8 +454,16 @@ namespace Tako {
     for (const auto& [id, srvIndex] : material.GetTextures()) {
       bindTexture(id, srvIndex);
     }
-    if (item.textureOverride != 0 && &material == item.material) {
-      bindTexture("gTexture"_id, item.textureOverride);
+    // パスで差し替えたマテリアルには、描画物の画像を渡さない
+    if (&material == item.material) {
+      for (const auto& [id, srvIndex] : item.modelTextures) {
+        if (!material.HasTexture(id)) {
+          bindTexture(id, srvIndex);
+        }
+      }
+      if (item.textureOverride != 0) {
+        bindTexture("gTexture"_id, item.textureOverride);
+      }
     }
     if (item.properties) {
       for (const auto& [id, srvIndex] : item.properties->GetTextures()) {

@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "Vector3.h"
 #include "Renderer.h"
+#include "RenderPipeline.h"
 #include "SceneManager.h"
 #include "DecalManager.h"
 #include "GPUParticle.h"
@@ -112,7 +113,7 @@ namespace Tako {
     lineRenderer->EndPreviewLines();
     lineRenderer->DrawPreviewLines(viewProjection);
 
-    viewport_->EndPass();
+    viewport_->EndPass(nullptr, nullptr, RenderPipeline::GetInstance()->GetAutoExposureSrv());
   }
 
   bool DebugViewport::Draw()

@@ -1096,10 +1096,10 @@ bool ScoreCounter::DrawCustomImGui() {
 | Animator | `AnimatorComponent` | 同じ Actor の Mesh のモデルを動かす |
 | Audio Source | `AudioSourceComponent` | 音を鳴らす（位置による聞こえ方の違いは無い） |
 | Camera | `CameraComponent` | Actor の位置と向きから見るカメラ。複数あるときは、Priority が一番大きい物が使われる |
-| Light | `LightComponent` | Actor の位置から、Actor の +Z の向きへ照らす。平行光源は、シーンに 1 つだけ効く。点光源とスポットライトは、Cast Shadow をオンにすると影を落とす（スポットライトを 1 枚・点光源を 6 枚と数えて、合わせて 16 枚まで） |
+| Light | `LightComponent` | Actor の位置から、Actor の +Z の向きへ照らす。平行光源は、シーンに 1 つだけ効く。点光源とスポットライトは、Cast Shadow をオンにすると影を落とす（スポットライトを 1 枚・点光源を 6 枚と数えて、合わせて 16 枚まで）。Inverse Square Falloff をオンにすると、距離の 2 乗に反比例して減衰する（Decay は使わない） |
 | Particle System | `ParticleSystemComponent` | パーティクルのプリセットを、Actor の位置から出す（Play 中だけ） |
 | Post Process | `PostProcessComponent` | シーンのポストエフェクトを、プロファイルで決める |
-| Sky Box | `SkyBoxComponent` | キューブマップの空を描く |
+| Sky Box | `SkyBoxComponent` | キューブマップの空を描く。Sky Light Intensity の強さで、`PBR` シェーダーの描画物を照らす |
 | UI Layout | `UILayoutComponent` | UI Editor で作ったレイアウトを、画面に出す |
 | Behavior Tree | `BehaviorTreeComponent` | Actor をビヘイビアツリーで動かす |
 | Script | `ScriptComponent` | スクリプトを 1 つ入れる |
@@ -1138,6 +1138,40 @@ Light・Sky Box には、スクリプトから呼ぶ関数はありません。�
 | `SetMeshVisible(name, visible)`、`GetMeshNames()` | モデルの中のメッシュを、名前で出す・隠す |
 | `SetMaskId(maskId)` | 同じ Mask ID のポストエフェクトを、この描画物だけに掛ける（1〜255。0 で解除、`std::nullopt` で上書きを外す） |
 | `GetWorldMatrix()` | ワールド行列 |
+
+#### PBR の材質
+
+Material Editor でシェーダーを `PBR` にすると、金属・粗さの材質（UE や glTF と同じ考え方）になります。マテリアルを付けていないモデルも `PBR` で描くには、Engine Settings > Rendering の Default Model Shader を `PBR` にします。このときは、モデルのファイル（glTF など）の値と画像が使われます。
+
+| 値・画像 | 意味 |
+|---|---|
+| `color`、`gTexture` | 面の色 |
+| `metallic` | 1 なら金属、0 なら金属でない物 |
+| `roughness` | 0 で鏡、1 で一番粗い |
+| `gNormalTexture`、`normalScale` | 法線マップと、凹凸の強さ。緑が上を向く形（OpenGL・glTF の形）の画像を使う |
+| `gOrmTexture`、`occlusionStrength` | R に AO、G に粗さ、B に金属を入れた画像と、AO を使う割合。G と B は `roughness`・`metallic` に掛かる。AO は空の光だけを弱める |
+| `emissiveColor`、`emissiveIntensity`、`gEmissiveTexture` | 発光の色、強さ、画像 |
+
+- 影の側や金属の映り込みは、Sky Box の空から作ります。Sky Box の無いシーンでは、影の側が黒くなります
+- 映り込むのは空だけです。他の描画物は映りません。鏡のような面では、128x128 に縮めた空が映ります
+- 法線マップと ORM の画像は、マテリアルかモデルから使うと、自動で sRGB なしの設定になります
+- glTF は、金属と粗さの記載が無いと、決まりどおり金属 1・粗さ 1 として読みます。粗さと金属の画像は、glTF の形（1 枚の画像の G と B）の物だけを読みます。AO が別の画像のモデルでは、AO を使いません
+- `SetShininess`・`SetEnableHighlight`・環境マップの関数と、平行光源の Half-Lambert は、`PBR` には効きません
+
+#### 自動露出
+
+Engine Settings > Rendering の Auto Exposure で切り替えます。スクリプトからは `RenderPipeline`（`RenderPipeline.h`）で変えられます。
+
+```cpp
+    Tako::RenderPipeline*      pipeline = Tako::RenderPipeline::GetInstance();
+    Tako::AutoExposureSettings settings = pipeline->GetAutoExposure();
+    settings.enabled = true;
+    settings.maxEV   = 2.0f;  // 暗い場面を、4 倍（2 の 2 乗）より明るくしない
+    pipeline->SetAutoExposure(settings);
+
+    // カメラが別の場所へ飛んだときなど、少しずつ慣らさずに、次のフレームですぐ合わせる
+    pipeline->ResetAutoExposure();
+```
 
 #### 奥の物までの距離を使うシェーダー
 

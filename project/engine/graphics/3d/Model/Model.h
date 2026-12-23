@@ -423,9 +423,6 @@ namespace Tako {
     //ノードデータ
     Node rootNode_;  ///< ルートノード（階層構造の起点）
 
-    //テクスチャキャッシュ
-    std::unordered_map<std::string, TextureData> textureCache_;  ///< テクスチャデータのキャッシュ
-
     //スケルトン・アニメーション関連
     std::map<std::string, Animation> animations_;                    ///< 複数アニメーション対応のアニメーションマップ
     std::string                      currentAnimationName_;          ///< 現在再生中のアニメーション名

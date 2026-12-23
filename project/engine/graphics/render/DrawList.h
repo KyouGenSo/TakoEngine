@@ -3,9 +3,11 @@
 #include <d3d12.h>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "Frustum.h"
+#include "ShaderBindingLayout.h"
 #include "Vector3.h"
 
 namespace Tako {
@@ -32,6 +34,8 @@ namespace Tako {
     uint32_t                     instanceSrv     = 0;        ///< 0 以外ならインスタンシング版で描き、gInstanceData に渡す
     uint32_t                     textureOverride = 0;        ///< 0 以外ならマテリアルの gTexture の代わりに渡す
     const MaterialPropertyBlock* properties      = nullptr;  ///< 描くマテリアル（パスの差し替え先も）の同じ名前の値・テクスチャに重ねる（フレーム中は参照先が生きていること）
+
+    std::span<const std::pair<ShaderParamId, uint32_t>> modelTextures;  ///< マテリアルが画像を指定していないスロットに渡す、モデルの画像（フレーム中は参照先が生きていること）
 
     //並び順・パスへの参加
     Vector3 sortPosition{};       ///< 奥から手前へ並べるときのワールド座標

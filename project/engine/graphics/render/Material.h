@@ -78,7 +78,7 @@ namespace Tako {
     void SetTexture(ShaderParamId id, uint32_t srvIndex);
 
     /// <summary>
-    /// 画像を指定していないスロットに、仮の画像を割り当てる（Mesh は、gTexture が仮の画像のマテリアルで描くとき、モデルのテクスチャを渡す）
+    /// 画像を指定していないスロットに、仮の画像を割り当てる（モデルのメッシュを描くとき、DrawItem::modelTextures に同じ名前があればそちらを渡す）
     /// </summary>
     void SetPlaceholderTexture(ShaderParamId id, uint32_t srvIndex);
 

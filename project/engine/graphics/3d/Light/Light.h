@@ -47,6 +47,7 @@ namespace Tako {
       float decay;
       bool enable;
       int32_t shadowSlice;  ///< 影の区画の番号（6 面の先頭）。負なら影なし。ShadowRenderer が書く
+      int32_t inverseSquare = 0;  ///< 0 でなければ、距離の 2 乗に反比例して減衰する（decay は使わない）
     };
 
     /// <summary>
@@ -63,6 +64,7 @@ namespace Tako {
       float cosAngle;  ///< コーン半角のコサイン
       bool enable;
       int32_t shadowSlice;  ///< 影の区画の番号。負なら影なし。ShadowRenderer が書く
+      int32_t inverseSquare = 0;  ///< 0 でなければ、距離の 2 乗に反比例して減衰する（decay は使わない）
     };
 
     /// <summary>
