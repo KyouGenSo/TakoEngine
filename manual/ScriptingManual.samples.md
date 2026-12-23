@@ -1201,6 +1201,44 @@ void ToneMapSample::EndPlay() {
 }
 ```
 
+## Script/AutoExposureSample.h
+
+```cpp
+// Script/AutoExposureSample.h
+#pragma once
+#include "Script.h"
+
+/// <summary>
+/// 自動露出をオンにして、明るくする上限を決める
+/// </summary>
+TCLASS()
+class AutoExposureSample : public Tako::Script {
+    GENERATED_BODY()
+
+public: //メンバー関数
+    void BeginPlay() override;
+};
+```
+
+## Script/AutoExposureSample.cpp
+
+```cpp
+// Script/AutoExposureSample.cpp
+#include "AutoExposureSample.h"
+#include "RenderPipeline.h"
+
+void AutoExposureSample::BeginPlay() {
+    Tako::RenderPipeline*      pipeline = Tako::RenderPipeline::GetInstance();
+    Tako::AutoExposureSettings settings = pipeline->GetAutoExposure();
+    settings.enabled = true;
+    settings.maxEV   = 2.0f;  // 暗い場面を、4 倍（2 の 2 乗）より明るくしない
+    pipeline->SetAutoExposure(settings);
+
+    // カメラが別の場所へ飛んだときなど、少しずつ慣らさずに、次のフレームですぐ合わせる
+    pipeline->ResetAutoExposure();
+}
+```
+
 ## Script/Rocket.h
 
 ```cpp
