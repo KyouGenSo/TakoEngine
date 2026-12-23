@@ -1329,6 +1329,9 @@
     <None Include="engine\resources\shaders\Light.hlsli">
       <Filter>shader</Filter>
     </None>
+    <None Include="engine\resources\shaders\PBR.hlsli">
+      <Filter>shader</Filter>
+    </None>
     <None Include="engine\resources\shaders\Brdf.hlsli">
       <Filter>shader</Filter>
     </None>

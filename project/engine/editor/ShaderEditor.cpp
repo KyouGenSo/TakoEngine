@@ -30,7 +30,7 @@ namespace Tako {
   namespace {
 
     const std::filesystem::path kShaderDirectory = "resources/Shaders";
-    constexpr const char*       kKindNames[]     = { "Object", "PostEffect" };
+    constexpr const char*       kKindNames[]     = { "Object", "PostEffect", "PBR" };
 
     // 新規作成のひな形。$NAME はシェーダー名に置き換える
     constexpr std::string_view kObjectTemplate = R"(// $NAME: テクスチャの色に gMaterial.color を掛ける
@@ -70,6 +70,32 @@ Texture2D<float4> gTexture : register(t0);
 float4 main(VertexShaderOutput input) : SV_TARGET
 {
     return gTexture.Sample(gLinearClamp, input.texCoord) * gParam.color;
+}
+)";
+
+    constexpr std::string_view kPbrTemplate = R"(// $NAME: PBR の材質に、縁の光を足す
+#include "PBR.hlsli"
+
+// PbrMaterial の値の後ろに、自分の値を足す
+struct Material : PbrMaterial
+{
+    float3 rimColor;
+    float rimPower; // 大きいほど、縁の光が細くなる
+};
+
+ConstantBuffer<Material> gMaterial : register(b0);
+
+float4 main(VertexShaderOutput input) : SV_TARGET
+{
+    Material material = gMaterial;
+
+    // 面の属性（baseColor・metallic・roughness・normal・occlusion・emissive・opacity）を作り、好きな所を変える
+    PbrSurface surface = GetPbrSurface(input, material);
+    float rim = pow(1.0 - saturate(dot(surface.normal, PbrViewDirection(input))), material.rimPower);
+    surface.emissive += material.rimColor * rim;
+
+    // ライト・影・空の光を当てる
+    return ShadePbr(input, surface);
 }
 )";
 
@@ -356,13 +382,28 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     const std::string psPath   = (kShaderDirectory / (name + ".PS.hlsl")).generic_string();
     const std::string jsonPath = (kShaderDirectory / (name + ".shader.json")).generic_string();
 
-    std::string hlsl(kind == Kind::Object ? kObjectTemplate : kPostEffectTemplate);
+    std::string hlsl(kind == Kind::Object ? kObjectTemplate : kind == Kind::Pbr ? kPbrTemplate : kPostEffectTemplate);
     hlsl.replace(hlsl.find("$NAME"), 5, name);
 
-    const json defaults = { { "color", { 1.0f, 1.0f, 1.0f, 1.0f } } };
-    const json document = kind == Kind::Object
-      ? json{ { "Name", name }, { "Fallback", "Lit" }, { "Forward", { { "VS", "Object3D.VS.hlsl" }, { "PS", psPath } } }, { "Defaults", defaults } }
-      : json{ { "Name", name }, { "PostEffect", { { "PS", psPath } } }, { "Defaults", defaults } };
+    json document = { { "Name", name }, { "Defaults", { { "color", { 1.0f, 1.0f, 1.0f, 1.0f } } } } };
+    if (kind == Kind::PostEffect) {
+      document["PostEffect"] = { { "PS", psPath } };
+    }
+    else {
+      document["Fallback"] = kind == Kind::Pbr ? "PBR" : "Lit";
+      document["Forward"]  = { { "VS", "Object3D.VS.hlsl" }, { "PS", psPath } };
+    }
+    if (kind == Kind::Pbr) {
+      // PbrMaterial の値は、組み込みの PBR と同じ初期値と範囲から始める
+      const json pbr = json::parse(ReadText(std::filesystem::path(EnginePaths::kEngineShaders) / "PBR.shader.json").value_or("{}"), nullptr, false);
+      if (pbr.is_object()) {
+        document["Defaults"]   = pbr.value("Defaults", json::object());
+        document["Properties"] = pbr.value("Properties", json::object());
+      }
+      document["Defaults"]["rimColor"]   = { 0.2, 0.6, 1.0 };
+      document["Defaults"]["rimPower"]   = 4.0;
+      document["Properties"]["rimPower"] = { 1.0, 10.0 };
+    }
     if (!WriteText(psPath, hlsl) || !WriteText(jsonPath, document.dump(4) + "\n")) {
       return;
     }

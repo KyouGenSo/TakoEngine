@@ -8,6 +8,7 @@
 - マテリアルのシェーダーに `PBR` を追加（UE や glTF と同じ、金属・粗さの材質）。Metallic・Roughness・法線マップ・ORM（AO・粗さ・金属を 1 枚にした画像）・発光を使える。`Lit` の見た目は変わらない
 - Engine Settings > Rendering に Default Model Shader を追加。`PBR` にすると、マテリアルを付けていないモデルが、モデルのファイルの金属・粗さ・法線・AO・発光で描かれる（既定は今までの `Lit`）
 - Sky Box に Sky Light Intensity を追加。空の色と明るさが、`PBR` の描画物を照らし、映り込む（UE の Sky Light に当たる。既定は 1）
+- 自作のシェーダーに `#include "PBR.hlsli"` を書くと、PBR の材質に処理を足せる。面の色・金属・粗さ・法線・発光などを自分で変え、ライト・影・空の光はエンジンが計算する（UE のマテリアルと同じ分担）。Shader Editor の New で種類に PBR を選ぶと、ひな形ができる（マニュアルの 15 章）
 - Light の点光源とスポットライトに Inverse Square Falloff を追加。オンにすると、距離の 2 乗に反比例して減衰する（既定はオフ。オンの間、Decay は使わない）
 - Engine Settings > Rendering に Auto Exposure を追加。画面の明るさに合わせて、露出を少しずつ自動で変える（既定はオフ。オンの間、Exposure は自動の値への補正になる）
 - 1 つのモデルの中で、同じ画像を使う色違いのマテリアルが、全部最初のマテリアルの色になっていたのを直した

@@ -1158,6 +1158,71 @@ Material Editor でシェーダーを `PBR` にすると、金属・粗さの材
 - glTF は、金属と粗さの記載が無いと、決まりどおり金属 1・粗さ 1 として読みます。粗さと金属の画像は、glTF の形（1 枚の画像の G と B）の物だけを読みます。AO が別の画像のモデルでは、AO を使いません
 - `SetShininess`・`SetEnableHighlight`・環境マップの関数と、平行光源の Half-Lambert は、`PBR` には効きません
 
+#### PBR に処理を足すシェーダー
+
+縁を光らせる、溶かす、濡らすなど、PBR の材質に自分の処理を足すシェーダーを作れます。シェーダーが決めるのは面の属性だけで、ライト・影・空の光はエンジンが計算します（UE のマテリアルと同じ分担です）。
+
+Shader Editor の New で、種類に PBR を選んで作ります。できた `.PS.hlsl` は、縁の光を足す、次の形になっています。
+
+```hlsl
+#include "PBR.hlsli"
+
+// PbrMaterial の値の後ろに、自分の値を足す
+struct Material : PbrMaterial
+{
+    float3 rimColor;
+    float rimPower; // 大きいほど、縁の光が細くなる
+};
+
+ConstantBuffer<Material> gMaterial : register(b0);
+
+float4 main(VertexShaderOutput input) : SV_TARGET
+{
+    Material material = gMaterial;
+
+    PbrSurface surface = GetPbrSurface(input, material);
+    float rim = pow(1.0 - saturate(dot(surface.normal, PbrViewDirection(input))), material.rimPower);
+    surface.emissive += material.rimColor * rim;
+
+    return ShadePbr(input, surface);
+}
+```
+
+`GetPbrSurface` は、上の表の値と画像から属性を作ります。`ShadePbr` に渡す前に、どの属性を変えても構いません。
+
+| `PbrSurface` の属性 | 意味 |
+|---|---|
+| `baseColor` | 面の色 |
+| `metallic`、`roughness` | 金属か（0〜1）と、粗さ（0〜1） |
+| `normal` | ワールドの法線。変えたときは `normalize` で長さを 1 にする |
+| `occlusion` | 空の光が遮られていない割合。1 なら遮られない |
+| `emissive` | ライトに関係なく足す光 |
+| `opacity` | 不透明度。半透明にするには、Queue も 3000 以上にする |
+| `lit` | `false` なら、ライトを当てずに `baseColor` と `emissive` だけを出す |
+
+溶ける表現は、`main` をこう書き換えます。`Material` には `float3 edgeColor` と `float dissolve`（0 で全部残り、1 で全部消える）を足します。
+
+```hlsl
+#include "PerlinNoise3D.hlsli" // ファイルの先頭に足す
+
+float4 main(VertexShaderOutput input) : SV_TARGET
+{
+    Material material = gMaterial;
+    float remaining = saturate(perlinNoise3D(input.worldPos * 2.5) * 0.5 + 0.5) - material.dissolve;
+    clip(remaining); // 0 より小さい画素を描かない
+
+    PbrSurface surface = GetPbrSurface(input, material);
+    surface.emissive += material.edgeColor * (1.0 - smoothstep(0.0, 0.06, remaining));
+    return ShadePbr(input, surface);
+}
+```
+
+- 足した値の初期値と範囲は、Shader Editor の Defaults と Properties で決めます。名前に `color` が入る `float3` / `float4` は、色の欄になります
+- UV を動かすときは、`GetPbrSurface` を呼ぶ前に `input.texcoord` を変えます
+- 値も画像も使わずに属性を決めるときは、`GetPbrSurface` の代わりに `DefaultPbrSurface(input)`（白い、金属でない面）から始めます
+- 自分のテクスチャは `register(t13)` から後ろに置きます。前の番号は、エンジンが使っています
+- `clip` で消した所も、影は元の形のまま落ちます
+
 #### 自動露出
 
 Engine Settings > Rendering の Auto Exposure で切り替えます。スクリプトからは `RenderPipeline`（`RenderPipeline.h`）で変えられます。

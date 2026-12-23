@@ -40,7 +40,10 @@ namespace Tako {
           D3D12_SHADER_TYPE_DESC memberDesc{};
           member->GetDesc(&memberDesc);
           const std::string memberName = type->GetMemberTypeName(i);
-          AddMembers(member, offset + memberDesc.Offset, name.empty() ? memberName : name + "." + memberName, ranges, out);
+          // 継承した親の構造体は、型と同じ名前の先頭のメンバーとして出てくる。親の値も、自分の値と同じ深さに並べる
+          const bool        isBase     = i == 0 && memberDesc.Class == D3D_SVC_STRUCT && memberDesc.Name && memberName == memberDesc.Name;
+          const std::string path       = isBase ? name : name.empty() ? memberName : name + "." + memberName;
+          AddMembers(member, offset + memberDesc.Offset, path, ranges, out);
         }
         return;
       }

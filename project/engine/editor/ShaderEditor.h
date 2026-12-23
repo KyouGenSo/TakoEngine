@@ -25,7 +25,7 @@ namespace Tako {
   /// </summary>
   class TAKO_API ShaderEditor {
   private: //構造体
-    enum class Kind : int { Object, PostEffect };
+    enum class Kind : int { Object, PostEffect, Pbr };
 
   public: //メンバー関数
     /// <summary>

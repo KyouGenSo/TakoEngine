@@ -134,7 +134,7 @@ namespace Tako {
   };
 
   static_assert(offsetof(MaterialConstants, shininess) == 96 && offsetof(MaterialConstants, metallic) == 112 && sizeof(MaterialConstants) == 144,
-                "Object3d.PS.hlsl・PBR.PS.hlsl の Material と同じ並びにする");
+                "Object3d.PS.hlsl の Material・PBR.hlsli の PbrMaterial と同じ並びにする");
 
   /// <summary>
   /// キーフレーム構造体（テンプレート）

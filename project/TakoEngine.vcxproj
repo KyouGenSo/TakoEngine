@@ -732,6 +732,7 @@
     <None Include="engine\resources\shaders\Shadow.hlsli" />
     <None Include="engine\resources\shaders\Light.hlsli" />
     <None Include="engine\resources\shaders\Brdf.hlsli" />
+    <None Include="engine\resources\shaders\PBR.hlsli" />
     <None Include="engine\resources\shaders\SkyLight.hlsli" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
