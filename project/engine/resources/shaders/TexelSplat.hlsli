@@ -22,7 +22,9 @@ struct TexelSplatParameters
     float bands;         // 明るさ 1 あたりの段数
     float outline;       // 輪郭を暗くする段数
     float highlight;     // 稜線を明るくする段数
-    float3 padding;
+    uint outlineWidth;   // 輪郭の太さ（ドットの数）
+    float2 padding;
+    float4 outlineColor; // 輪郭に混ぜる色。a は混ぜる割合
 };
 
 // ドット 1 つ

@@ -34,8 +34,9 @@ VertexShaderOutput main(uint vertexId : SV_VertexID)
 
     VertexShaderOutput output;
     output.position = mul(float4(origin + CubeDirection(uv, face) * splat.z, 1.0), gView.viewProj);
-    // 重なった四角形の前後が、視点によって入れ替わらないよう、ドットごとに少しだけ奥へずらす
-    output.position.z += ((splat.id * 2654435761u) >> 24) * 1e-9 * output.position.w;
+    // 同じ平面のドットどうしは、重なる所の深度が等しく、描く順番（毎フレーム変わる）で色が決まってしまう。
+    // 重なるのは 3 つ先までなので（斜めから見るほど広い）、4x4 で違う 16 段に分けて奥へずらす。1 段は、1 の近くの float の刻み 2 つ分
+    output.position.z += ((texel.x & 3) + (texel.y & 3) * 4) * 1.2e-7 * output.position.w;
     output.position.z = min(output.position.z, output.position.w);
     output.color = float3(f16tof32(splat.color.x), f16tof32(splat.color.x >> 16), f16tof32(splat.color.y));
     output.isPrevious = row == gTexelSplat.previousRow;

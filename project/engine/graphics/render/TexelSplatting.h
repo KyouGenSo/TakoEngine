@@ -3,6 +3,7 @@
 #include <functional>
 #include <optional>
 
+#include "ColorFunc.h"
 #include "GpuResource.h"
 #include "RenderGraph.h"
 #include "Renderer.h"
@@ -17,11 +18,13 @@ namespace Tako {
   /// 3D ピクセルアートの設定
   /// </summary>
   struct PixelArtSettings {
-    uint32_t dotResolution     = 384;   ///< キューブ 1 面の画素数。小さいほどドットが粗い（128〜512）
-    uint32_t colorBands        = 32;    ///< 明るさの段数
-    float    outlineStrength   = 1.0f;  ///< 輪郭を暗くする段数
-    float    highlightStrength = 1.0f;  ///< 稜線を明るくする段数
-    float    gridStep          = 1.0f;  ///< 格子点の間隔（ワールドの長さ）
+    uint32_t dotResolution     = 384;                         ///< キューブ 1 面の画素数。小さいほどドットが粗い（128〜512）
+    uint32_t colorBands        = 32;                          ///< 明るさの段数
+    float    outlineStrength   = 1.0f;                        ///< 輪郭を暗くする段数
+    uint32_t outlineWidth      = 1;                           ///< 輪郭の太さ（ドットの数。0〜8）
+    Color    outlineColor      = { 0.0f, 0.0f, 0.0f, 0.0f };  ///< 輪郭に混ぜる色。a は混ぜる割合
+    float    highlightStrength = 1.0f;                        ///< 稜線を明るくする段数
+    float    gridStep          = 1.0f;                        ///< 格子点の間隔（ワールドの長さ）
   };
 
   /// <summary>

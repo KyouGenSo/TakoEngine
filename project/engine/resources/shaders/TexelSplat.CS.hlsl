@@ -76,13 +76,44 @@ float3 SurfaceNormal(float3 position, float3 along, float3 across)
     return normalize(dot(normal, position) > 0.0 ? -normal : normal);
 }
 
+// offset の向きへ輪郭の太さだけ進む間に、奥へ落ちる縁があるか
+bool IsNearOutline(uint row, uint face, int2 texel, int2 offset, Probe center)
+{
+    float before = LoadProbe(row, face, texel - offset).inverseZ;
+    float current = center.inverseZ;
+    Probe next = LoadProbe(row, face, texel + offset);
+    for (uint i = 1; i <= gTexelSplat.outlineWidth && next.valid; ++i)
+    {
+        const Probe afterNext = LoadProbe(row, face, texel + offset * (i + 1));
+        if (IsGap(before, current, next.inverseZ, afterNext.inverseZ))
+        {
+            // 手前の別の物に当たったのなら、輪郭はその物の側に付く
+            return current > next.inverseZ;
+        }
+        before = current;
+        current = next.inverseZ;
+        next = afterNext;
+    }
+    return false;
+}
+
 // 足す段数。手前の物の縁は暗く、同じ物の稜線はプローブを向いている側を明るく、反対側を暗くする
-float EdgeShift(uint row, uint face, int2 texel, Probe center)
+float EdgeShift(uint row, uint face, int2 texel, Probe center, out bool isOutline)
 {
     static const int2 kOffsets[4] = { int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
+    uint i;
+    isOutline = false;
+    for (i = 0; i < 4; ++i)
+    {
+        if (IsNearOutline(row, face, texel, kOffsets[i], center))
+        {
+            isOutline = true;
+            return -gTexelSplat.outline;
+        }
+    }
+
     Probe near[4];
     Probe far[4];
-    uint i;
     for (i = 0; i < 4; ++i)
     {
         near[i] = LoadProbe(row, face, texel + kOffsets[i]);
@@ -92,12 +123,7 @@ float EdgeShift(uint row, uint face, int2 texel, Probe center)
     bool isContinuous[4];
     for (i = 0; i < 4; ++i)
     {
-        const bool isGap = near[i].valid && IsGap(near[i ^ 1].inverseZ, center.inverseZ, near[i].inverseZ, far[i].inverseZ);
-        if (isGap && center.inverseZ > near[i].inverseZ)
-        {
-            return -gTexelSplat.outline;
-        }
-        isContinuous[i] = near[i].valid && !isGap;
+        isContinuous[i] = near[i].valid && !IsGap(near[i ^ 1].inverseZ, center.inverseZ, near[i].inverseZ, far[i].inverseZ);
     }
 
     // 細い物では面の向きが決まらないので、稜線の両側がそれぞれ 3 つずつ平らに並ぶ所だけを見る
@@ -177,7 +203,13 @@ void Build(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    const float3 color = Posterize(gProbeColor[AtlasTexel(row, face, id.xy)].rgb, EdgeShift(row, face, texel, center));
+    bool isOutline;
+    const float shift = EdgeShift(row, face, texel, center, isOutline);
+    float3 color = Posterize(gProbeColor[AtlasTexel(row, face, id.xy)].rgb, shift);
+    if (isOutline)
+    {
+        color = lerp(color, gTexelSplat.outlineColor.rgb, gTexelSplat.outlineColor.a);
+    }
 
     uint first;
     InterlockedAdd(gDrawArguments[0], 6, first);

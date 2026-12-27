@@ -24,6 +24,7 @@ namespace Tako {
 
     constexpr uint32_t kMinDotResolution = 128;
     constexpr uint32_t kMaxDotResolution = 512;  // Splat の id は x と y が 9 ビットずつ
+    constexpr uint32_t kMaxOutlineWidth  = 8;    // 太いほど Build で読む画素が増える
     constexpr uint32_t kThreadGroupSize  = 8;    // TexelSplat.CS.hlsl の Build
     constexpr uint32_t kMaxTiles         = 12;   // 格子点 2 つ × 6 面
     constexpr float    kFadeSeconds      = 0.5f;
@@ -50,7 +51,9 @@ namespace Tako {
       float    bands;
       float    outline;
       float    highlight;
-      float    padding[3];
+      uint32_t outlineWidth;
+      float    padding[2];
+      Vector4  outlineColor;
     };
 
     constexpr uint32_t kSplatStride = 16;  // TexelSplat.hlsli の Splat
@@ -156,6 +159,7 @@ namespace Tako {
     requested_                = settings;
     requested_->dotResolution = std::clamp(settings.dotResolution, kMinDotResolution, kMaxDotResolution);
     requested_->colorBands    = (std::max)(settings.colorBands, 2u);
+    requested_->outlineWidth  = (std::min)(settings.outlineWidth, kMaxOutlineWidth);
     requested_->gridStep      = (std::max)(settings.gridStep, 0.1f);
   }
 
@@ -318,6 +322,8 @@ namespace Tako {
     constants.bands        = static_cast<float>(settings_.colorBands);
     constants.outline      = settings_.outlineStrength;
     constants.highlight    = settings_.highlightStrength;
+    constants.outlineWidth = settings_.outlineWidth;
+    constants.outlineColor = settings_.outlineColor.ToLinear();
     constants_             = dx12_->GetUploadAllocator().Push(constants);
 
     context.Transition(atlasColor_.resource, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
