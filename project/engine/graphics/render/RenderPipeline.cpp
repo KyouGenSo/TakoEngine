@@ -58,6 +58,7 @@ namespace Tako {
     graph_.Initialize(dx12_);
     depthSrvIndex_ = SrvManager::GetInstance()->Allocate();
     autoExposure_.Initialize(dx12_);
+    texelSplatting_.Initialize(dx12_);
     CreateRenderTargets();
   }
 
@@ -83,6 +84,7 @@ namespace Tako {
     const DX12Basic::SceneRenderTarget sceneTarget{ sceneColor_.rtvHandle, sceneDsv, sceneColor_.width, sceneColor_.height, sceneColor_.format };
     const PostEffectFrame frame{ dx12_, &graph_, *renderer->GetCamera(), &depth, depthSrvIndex_, sceneColor_.width, sceneColor_.height, view.constants, true, toneMap_, GetAutoExposureSrv() };
     const Color           sceneClearColor = clearColor_.ToLinear();
+    const bool            isPixelArt      = texelSplatting_.BeginFrame();
 
     // マスク付きのエフェクトが掛かる描画物は、本編の不透明・半透明から外して別に描く
     const std::vector<uint32_t> maskIds = postEffect->GetMaskIds();
@@ -105,7 +107,13 @@ namespace Tako {
 
     RunPasses(RenderEvent::BeforeShadow, frame, sceneColor_, sceneDsv);
     step("Shadows", [&] { renderer->RenderShadows(scene); });
-    step("Opaque", [&] { renderer->RenderList(scene, view, { .maxQueue = ShaderAsset::kQueueTransparent, .excludeNameIds = replacedIds_, .excludeMaskIds = maskIds, .postEffect = true }); });
+    const DrawFilter opaqueFilter{ .maxQueue = ShaderAsset::kQueueTransparent, .excludeNameIds = replacedIds_, .excludeMaskIds = maskIds, .postEffect = true };
+    if (isPixelArt) {
+      step("Pixel Art", [&] { texelSplatting_.DrawOpaque(frame, opaqueFilter); });
+    }
+    else {
+      step("Opaque", [&] { renderer->RenderList(scene, view, opaqueFilter); });
+    }
     RunPasses(RenderEvent::AfterOpaque, frame, sceneColor_, sceneDsv);
 
     step("Decals", [&] {
@@ -164,8 +172,16 @@ namespace Tako {
       renderer->SetDepthTexture(depthTexture->srvIndex);
     }
 
-    step("Transparent", [&] { renderer->RenderList(scene, view, transparentFilter); });
-    step("Particles", [&] { GPUParticle::GetInstance()->Draw(); });
+    const auto drawTransparent = [&](const Renderer::RenderView& transparentView) {
+      step("Transparent", [&] { renderer->RenderList(scene, transparentView, transparentFilter); });
+      step("Particles", [&] { GPUParticle::GetInstance()->Draw(); });
+    };
+    if (isPixelArt && (renderer->AnyMatches(scene, transparentFilter) || GPUParticle::GetInstance()->HasParticles())) {
+      step("Low Resolution", [&] { texelSplatting_.DrawLowResolution(frame, drawTransparent); });
+    }
+    else {
+      drawTransparent(view);
+    }
     step("Lines", [&] { LineRenderer::GetInstance()->Draw(); });
     RunPasses(RenderEvent::AfterTransparent, frame, sceneColor_, sceneDsv);
     if (opaqueTexture) {

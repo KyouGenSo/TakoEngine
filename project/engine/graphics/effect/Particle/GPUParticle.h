@@ -171,6 +171,11 @@ namespace Tako {
     //============================================================
     [[nodiscard]] uint32_t GetEmitterCount() const { return static_cast<uint32_t>(activeEmitters_.size()); }
 
+    /// <summary>
+    /// 生きているパーティクルが残りうるか（false の間、Draw は何もしない）
+    /// </summary>
+    [[nodiscard]] bool HasParticles() const { return particleLifeLeft_ > 0.0f; }
+
 #ifdef TAKO_EDITOR
     [[nodiscard]] uint32_t GetActiveParticleCount() const { return activeParticleCount_; }
     [[nodiscard]] static uint32_t GetMaxParticleCount() { return kNumMaxParticle; }
@@ -268,11 +273,6 @@ namespace Tako {
     /// (生存数カウンタ / 描画 index リスト / スキャッタカーソル / Indirect 引数)
     /// </summary>
     void CreateIndirectResources();
-
-    /// <summary>
-    /// ExecuteIndirect 用コマンドシグネチャの生成 。
-    /// </summary>
-    void CreateCommandSignature();
 
     /// <summary>
     /// フォースフィールドリソースの生成
@@ -383,17 +383,16 @@ namespace Tako {
     uint32_t                               defaultQuadIndexCount_     = 0;
 
     //Indirect 描画 / コンパクション関連
-    Microsoft::WRL::ComPtr<ID3D12CommandSignature> drawCommandSignature_;         ///< ExecuteIndirect 用コマンドシグネチャ
-    GpuResource                                    perEmitterCountResource_;      ///< per-emitter の今フレーム生存パーティクル数バッファ
-    uint32_t                                       perEmitterCountUavIndex_ = 0;
-    GpuResource                                    drawIndexResource_;            ///< コンパクション済み生存パーティクル index リスト。per-instance 頂点ストリーム (drawIndexVBV_) としてもバインドする
-    uint32_t                                       drawIndexUavIndex_       = 0;
-    uint32_t                                       drawIndexSrvIndex_       = 0;
-    D3D12_VERTEX_BUFFER_VIEW                       drawIndexVBV_{};
-    GpuResource                                    scatterCursorResource_;        ///< スキャッタ書き込みカーソル
-    uint32_t                                       scatterCursorUavIndex_   = 0;
-    GpuResource                                    drawArgsResource_;             ///< Indirect 描画引数バッファ (D3D12_DRAW_ARGUMENTS 配列 × kNumMaxEmitter)
-    uint32_t                                       drawArgsUavIndex_        = 0;
+    GpuResource              perEmitterCountResource_;      ///< per-emitter の今フレーム生存パーティクル数バッファ
+    uint32_t                 perEmitterCountUavIndex_ = 0;
+    GpuResource              drawIndexResource_;            ///< コンパクション済み生存パーティクル index リスト。per-instance 頂点ストリーム (drawIndexVBV_) としてもバインドする
+    uint32_t                 drawIndexUavIndex_       = 0;
+    uint32_t                 drawIndexSrvIndex_       = 0;
+    D3D12_VERTEX_BUFFER_VIEW drawIndexVBV_{};
+    GpuResource              scatterCursorResource_;        ///< スキャッタ書き込みカーソル
+    uint32_t                 scatterCursorUavIndex_   = 0;
+    GpuResource              drawArgsResource_;             ///< Indirect 描画引数バッファ (D3D12_DRAW_ARGUMENTS 配列 × kNumMaxEmitter)
+    uint32_t                 drawArgsUavIndex_        = 0;
 
 
     //描画テンプレート

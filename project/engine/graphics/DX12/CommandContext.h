@@ -99,7 +99,8 @@ namespace Tako {
     /// <param name="rtvFormat">カラーターゲットのフォーマット</param>
     /// <param name="dsv">深度ターゲット（nullptr ならなし）</param>
     /// <param name="dsvFormat">深度ターゲットのフォーマット</param>
-    void SetRenderTarget(const D3D12_CPU_DESCRIPTOR_HANDLE* rtv, DXGI_FORMAT rtvFormat, const D3D12_CPU_DESCRIPTOR_HANDLE* dsv, DXGI_FORMAT dsvFormat);
+    /// <param name="keepAdditiveAlpha">RenderTargetFormats::keepAdditiveAlpha</param>
+    void SetRenderTarget(const D3D12_CPU_DESCRIPTOR_HANDLE* rtv, DXGI_FORMAT rtvFormat, const D3D12_CPU_DESCRIPTOR_HANDLE* dsv, DXGI_FORMAT dsvFormat, bool keepAdditiveAlpha = false);
 
     /// <summary>
     /// グラフィックスパイプラインを切り替える。ルートシグネチャが変わった場合は束縛をやり直す必要がある
@@ -122,6 +123,11 @@ namespace Tako {
     void Dispatch(UINT threadGroupCountX, UINT threadGroupCountY, UINT threadGroupCountZ);
 
     void ExecuteIndirect(ID3D12CommandSignature* commandSignature, UINT maxCommandCount, GpuResource& argumentBuffer, UINT64 argumentOffset);
+
+    /// <summary>
+    /// argumentBuffer の D3D12_DRAW_ARGUMENTS（頂点数などを GPU で決めた値）で 1 回描く
+    /// </summary>
+    void DrawInstancedIndirect(GpuResource& argumentBuffer, UINT64 argumentOffset);
 
     /// <summary>
     /// コマンドリストを直接操作したコード（ImGui など）の後に呼び、記憶しているパイプラインと束縛を捨てる
@@ -172,6 +178,7 @@ namespace Tako {
   private: //メンバー変数
     Microsoft::WRL::ComPtr<ID3D12CommandAllocator>    allocator_;
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_;
+    Microsoft::WRL::ComPtr<ID3D12CommandSignature>    drawSignature_;              ///< DrawInstancedIndirect 用（引数は DRAW 1 つだけ）
     std::vector<D3D12_RESOURCE_BARRIER>               pendingBarriers_;
     PipelineCache*                                    pipelineCache_   = nullptr;
     UploadAllocator*                                  uploadAllocator_ = nullptr;

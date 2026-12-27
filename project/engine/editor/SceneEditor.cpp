@@ -75,6 +75,7 @@ namespace Tako {
       { "LightComponent",               ICON_FA_LIGHTBULB },
       { "SkyBoxComponent",              ICON_FA_CLOUD },
       { "PostProcessComponent",         ICON_FA_WAND_MAGIC_SPARKLES },
+      { "PixelArtComponent",            ICON_FA_CHESS_BOARD },
       { "MeshComponent",                ICON_FA_CUBE },
       { "ParticleSystemComponent",      ICON_FA_BURST },
       { "UILayoutComponent",            ICON_FA_OBJECT_GROUP },

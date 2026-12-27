@@ -9,6 +9,7 @@
 #include "AutoExposure.h"
 #include "RenderEvent.h"
 #include "RenderGraph.h"
+#include "TexelSplatting.h"
 #include "ColorFunc.h"
 
 namespace Tako {
@@ -164,6 +165,11 @@ namespace Tako {
     /// </summary>
     void ResetAutoExposure() { autoExposure_.Reset(); }
 
+    /// <summary>
+    /// このフレームを 3D ピクセルアートで描く（描く間は毎フレーム呼ぶ）
+    /// </summary>
+    void RequestPixelArt(const PixelArtSettings& settings) { texelSplatting_.Request(settings); }
+
     //=========================================
     //Getter
     //=========================================
@@ -207,6 +213,7 @@ namespace Tako {
 
     AutoExposureSettings autoExposureSettings_;
     AutoExposure         autoExposure_;
+    TexelSplatting       texelSplatting_;
 
     //差し込んだパス
     std::vector<InjectedPass>       passes_;

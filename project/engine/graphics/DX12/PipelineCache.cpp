@@ -10,7 +10,7 @@ namespace Tako {
 
   namespace {
 
-    D3D12_BLEND_DESC MakeBlendDesc(BlendMode mode)
+    D3D12_BLEND_DESC MakeBlendDesc(BlendMode mode, bool keepAdditiveAlpha)
     {
       D3D12_BLEND_DESC desc{};
       D3D12_RENDER_TARGET_BLEND_DESC& target = desc.RenderTarget[0];
@@ -49,6 +49,10 @@ namespace Tako {
       default:
         assert(false && "PipelineCache: unknown blend mode");
         break;
+      }
+      if (keepAdditiveAlpha && (mode == BlendMode::Add || mode == BlendMode::Screen)) {
+        target.SrcBlendAlpha  = D3D12_BLEND_ZERO;
+        target.DestBlendAlpha = D3D12_BLEND_ONE;
       }
       return desc;
     }
@@ -143,6 +147,7 @@ namespace Tako {
     HashCombine(seed, static_cast<size_t>(state.depthFunc));
     HashCombine(seed, static_cast<size_t>(key.formats.color));
     HashCombine(seed, static_cast<size_t>(key.formats.depth));
+    HashCombine(seed, key.formats.keepAdditiveAlpha);
     return seed;
   }
 
@@ -181,7 +186,7 @@ namespace Tako {
     if (desc.ps) {
       psoDesc.PS = desc.ps->GetBytecode();
     }
-    psoDesc.BlendState = MakeBlendDesc(desc.renderState.blend);
+    psoDesc.BlendState = MakeBlendDesc(desc.renderState.blend, formats.keepAdditiveAlpha);
     psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
     psoDesc.RasterizerState = MakeRasterizerDesc(desc.renderState);
     psoDesc.DepthStencilState = MakeDepthStencilDesc(desc.renderState, hasDepthTarget);

@@ -1,6 +1,7 @@
 // 空のキューブマップと反射の式から、SkyLight.hlsli の画像を作る（SkyLight.cpp が流す）
 #include "Common.hlsli"
 #include "Brdf.hlsli"
+#include "CubeFace.hlsli"
 
 struct Parameters
 {
@@ -13,21 +14,6 @@ TextureCube<float4> gSource : register(t0);
 RWTexture2DArray<float4> gOutput : register(u0); // キューブマップなら要素が面
 
 static const uint kSampleCount = 1024;
-
-// 面 face の uv（0〜1、左上が 0）が指す向き
-float3 CubeDirection(float2 uv, uint face)
-{
-    float2 p = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    switch (face)
-    {
-    case 0:  return float3(1.0, p.y, -p.x);
-    case 1:  return float3(-1.0, p.y, p.x);
-    case 2:  return float3(p.x, 1.0, -p.y);
-    case 3:  return float3(p.x, -1.0, p.y);
-    case 4:  return float3(p.x, p.y, 1.0);
-    default: return float3(-p.x, p.y, -1.0);
-    }
-}
 
 // 書き込む画素の中心の向き
 float3 OutputDirection(uint3 id)

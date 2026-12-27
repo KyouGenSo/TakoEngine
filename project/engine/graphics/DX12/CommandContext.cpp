@@ -65,6 +65,11 @@ namespace Tako {
 
     hr = device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator_.Get(), nullptr, IID_PPV_ARGS(&commandList_));
     assert(SUCCEEDED(hr));
+
+    const D3D12_INDIRECT_ARGUMENT_DESC argument{ .Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW };
+    const D3D12_COMMAND_SIGNATURE_DESC signature{ .ByteStride = sizeof(D3D12_DRAW_ARGUMENTS), .NumArgumentDescs = 1, .pArgumentDescs = &argument };
+    hr = device->CreateCommandSignature(&signature, nullptr, IID_PPV_ARGS(&drawSignature_));
+    assert(SUCCEEDED(hr));
   }
 
   void CommandContext::Transition(GpuResource& resource, D3D12_RESOURCE_STATES newState)
@@ -119,11 +124,11 @@ namespace Tako {
     pendingBarriers_.clear();
   }
 
-  void CommandContext::SetRenderTarget(const D3D12_CPU_DESCRIPTOR_HANDLE* rtv, DXGI_FORMAT rtvFormat, const D3D12_CPU_DESCRIPTOR_HANDLE* dsv, DXGI_FORMAT dsvFormat)
+  void CommandContext::SetRenderTarget(const D3D12_CPU_DESCRIPTOR_HANDLE* rtv, DXGI_FORMAT rtvFormat, const D3D12_CPU_DESCRIPTOR_HANDLE* dsv, DXGI_FORMAT dsvFormat, bool keepAdditiveAlpha)
   {
     commandList_->OMSetRenderTargets(rtv ? 1 : 0, rtv, FALSE, dsv);
 
-    const RenderTargetFormats formats{ rtv ? rtvFormat : DXGI_FORMAT_UNKNOWN, dsv ? dsvFormat : DXGI_FORMAT_UNKNOWN };
+    const RenderTargetFormats formats{ rtv ? rtvFormat : DXGI_FORMAT_UNKNOWN, dsv ? dsvFormat : DXGI_FORMAT_UNKNOWN, keepAdditiveAlpha };
     if (formats != renderTargetFormats_) {
       renderTargetFormats_ = formats;
       graphics_.psoDirty = true;
@@ -186,6 +191,11 @@ namespace Tako {
   {
     PrepareDraw();
     commandList_->ExecuteIndirect(commandSignature, maxCommandCount, argumentBuffer.Get(), argumentOffset, nullptr, 0);
+  }
+
+  void CommandContext::DrawInstancedIndirect(GpuResource& argumentBuffer, UINT64 argumentOffset)
+  {
+    ExecuteIndirect(drawSignature_.Get(), 1, argumentBuffer, argumentOffset);
   }
 
   void CommandContext::InvalidateState()

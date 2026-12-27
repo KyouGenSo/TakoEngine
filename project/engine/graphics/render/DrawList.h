@@ -76,6 +76,7 @@ namespace Tako {
     std::span<const uint32_t> excludeMaskIds;                ///< DrawItem::maskId が含まれる描画物は描かない
     std::optional<bool>       postEffect;                    ///< 値があれば DrawItem::postEffect が一致する描画物だけ描く
     const Material*           overrideMaterial = nullptr;    ///< 全ての描画物をこのマテリアル（の描画設定）で描く
+    const Frustum*            within           = nullptr;    ///< 値があれば、視点の範囲に加えて、境界球がこの範囲にも掛かる描画物だけ描く
     uint32_t                  first            = 0;          ///< 並べた後の [first, first + count) だけ描く（Renderer::GetMaskRuns の区間を描くとき用）
     uint32_t                  count            = UINT32_MAX;
   };

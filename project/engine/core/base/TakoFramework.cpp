@@ -52,6 +52,7 @@ namespace Tako {
     RunReflectionSelfTest();
     RunColorSelfTest();
     RunFrameProfilerSelfTest();
+    RunTexelSplattingSelfTest();
 #endif
 
 #pragma region ウィンドウの初期化-------------------------------------------------------------------------------------------------------------------

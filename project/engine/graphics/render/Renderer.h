@@ -67,6 +67,7 @@ namespace Tako {
       Vector3                   position{};           ///< 半透明の並べ替えに使うカメラ位置
       const Light*              light     = nullptr;  ///< この視点だけのライト（nullptr なら本編のライト）。指定すると本編の影は受けない
       Frustum                   frustum{};            ///< 視点の範囲。境界球がこの外にある描画物は描かない（面が 0 枚なら全部描く）
+      ViewConstants             values{};             ///< constants に書いた値（一部だけ変えた視点を作るときの元）
     };
 
     /// <summary>
@@ -153,6 +154,11 @@ namespace Tako {
     /// </summary>
     /// <param name="screenSize">描画先の画素数（シェーダーの gView.screenSize）</param>
     RenderView MakeView(const Camera& camera, const Vector2& screenSize);
+
+    /// <summary>
+    /// カメラを使わず、定数から視点を作る。逆行列は viewProjection と合わせておくこと
+    /// </summary>
+    RenderView MakeView(const ViewConstants& constants);
 
     /// <summary>
     /// シェーダーを名前で登録する（同名があればそれを返す）

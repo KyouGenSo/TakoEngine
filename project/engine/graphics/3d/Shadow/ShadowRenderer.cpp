@@ -1,5 +1,6 @@
 #include "ShadowRenderer.h"
 #include "Camera.h"
+#include "CubeFace.h"
 #include "DX12Basic.h"
 #include "Light.h"
 #include "Logger.h"
@@ -28,21 +29,6 @@ namespace {
     constexpr float kMaxSpotHalfAngle = 80.0f * std::numbers::pi_v<float> / 180.0f;  ///< これより広いコーンは、影の視野をここで止める（外側は影なし）
     constexpr float kFadeEpsilon      = 0.01f;
 
-    // 点光源の 6 面の向き。Shadow.hlsli の PointShadow の面の番号と同じ並び
-    constexpr Vector3 kPointFaceDirections[] = {
-        { 1.0f, 0.0f, 0.0f }, { -1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, -1.0f },
-    };
-
-    /// <summary>
-    /// position に置いて direction（正規化済み）を向くライトのワールド行列。逆行列がビュー行列になる
-    /// </summary>
-    Matrix4x4 MakeLightWorld(const Vector3& position, const Vector3& direction)
-    {
-        // XZ 平面での向きを Y 軸まわりの角度に、上下の傾きを X 軸まわりの角度にする
-        const float yaw   = std::atan2(direction.x, direction.z);
-        const float pitch = std::atan2(-direction.y, std::sqrt(direction.x * direction.x + direction.z * direction.z));
-        return Mat4x4::MakeAffine({ 1.0f, 1.0f, 1.0f }, Vector3{ pitch, yaw, 0.0f }, position);
-    }
 }
 
 // 静的メンバ変数の定義
@@ -142,7 +128,7 @@ void ShadowRenderer::PrepareCascades()
     lastCascadeTile_  = tileSize;
 
     const Vector3   direction = light_->GetDirectionalLight().direction.Normalize();
-    const Matrix4x4 basis     = MakeLightWorld({}, direction);
+    const Matrix4x4 basis     = MakeWorldFacing({}, direction);
     const Vector3   right     = Mat4x4::TransformNormal(basis, { 1.0f, 0.0f, 0.0f });
     const Vector3   up        = Mat4x4::TransformNormal(basis, { 0.0f, 1.0f, 0.0f });
 
@@ -184,7 +170,7 @@ void ShadowRenderer::PrepareCascades()
             const float   y       = center.Dot(up);
             const Vector3 snapped = center + right * (std::floor(x / texelWorld) * texelWorld - x) + up * (std::floor(y / texelWorld) * texelWorld - y);
 
-            const Matrix4x4 view = Mat4x4::Inverse(MakeLightWorld(snapped - direction * halfSize, direction));
+            const Matrix4x4 view = Mat4x4::Inverse(MakeWorldFacing(snapped - direction * halfSize, direction));
             const Matrix4x4 proj = Mat4x4::MakeOrtho(-halfSize, halfSize, halfSize, -halfSize, 0.0f, halfSize * 2.0f);
             AddSlice(static_cast<uint32_t>(i), view * proj, false, static_cast<uint32_t>(i), texelWorld, false);
             constants_.cascadeSpheres[i] = { center.x, center.y, center.z, radius * radius };
@@ -228,14 +214,14 @@ void ShadowRenderer::PrepareLocalLights()
         const float farClip = (std::max)(request.range, kLocalNearClip * 2.0f);
         if (request.isSpot) {
             const float     halfAngle = (std::min)(std::acos(std::clamp(request.cosAngle, -1.0f, 1.0f)), kMaxSpotHalfAngle);
-            const Matrix4x4 view      = Mat4x4::Inverse(MakeLightWorld(request.position, request.direction.Normalize()));
+            const Matrix4x4 view      = Mat4x4::Inverse(MakeWorldFacing(request.position, request.direction.Normalize()));
             const Matrix4x4 proj      = Mat4x4::MakePerspective(halfAngle * 2.0f, 1.0f, kLocalNearClip, farClip);
             AddSlice(kFirstLocalSlice + used, view * proj, true, used, std::tan(halfAngle) * 2.0f / tile, true);
         }
         else {
             const Matrix4x4 proj = Mat4x4::MakePerspective(std::atan(faceTanHalf) * 2.0f, 1.0f, kLocalNearClip, farClip);
             for (uint32_t face = 0; face < kPointLightFaces; ++face) {
-                const Matrix4x4 view = Mat4x4::Inverse(MakeLightWorld(request.position, kPointFaceDirections[face]));
+                const Matrix4x4 view = Mat4x4::Inverse(MakeWorldFacing(request.position, kCubeFaceDirections[face]));
                 AddSlice(kFirstLocalSlice + used + face, view * proj, true, used + face, faceTanHalf * 2.0f / tile, true);
             }
         }

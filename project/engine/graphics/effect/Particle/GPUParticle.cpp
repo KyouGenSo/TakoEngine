@@ -73,7 +73,6 @@ namespace Tako {
 
     // Indirect 描画・コンパクション用リソースの生成
     CreateIndirectResources();
-    CreateCommandSignature();
 
 #ifdef TAKO_EDITOR
     // Readback バッファの生成（アクティブパーティクル数取得用）
@@ -330,7 +329,8 @@ namespace Tako {
       binder.BindSRV("gTexture"_id, texIndex);
       binder.BindSRV("gMeshVertices"_id, vtxSrv);
       binder.BindSRV("gMeshIndices"_id, idxSrv);
-      context.ExecuteIndirect(drawCommandSignature_.Get(), 1, drawArgsResource_, static_cast<UINT64>(i) * drawStride);
+      // 頂点/インデックスは VS が SRV から引き、オフセットは per-instance VBV の StartInstanceLocation で与える
+      context.DrawInstancedIndirect(drawArgsResource_, static_cast<UINT64>(i) * drawStride);
     }
 
     // 各リソースの state を UAV に戻す
@@ -792,25 +792,6 @@ namespace Tako {
     srvManager_->CreateSRVForStructuredBuffer(emitterIndexCountSrvIndex_, emitterIndexCountResource_.Get(), kNumMaxEmitter, sizeof(uint32_t));
     emitterIndexCountResource_->Map(0, nullptr, reinterpret_cast<void**>(&emitterIndexCountData_));
     for (uint32_t i = 0; i < kNumMaxEmitter; ++i) emitterIndexCountData_[i] = defaultQuadIndexCount_; // 既定: 全 quad (6)
-  }
-
-  void GPUParticle::CreateCommandSignature()
-  {
-    // DRAW (非indexed) 単体のコマンドシグネチャ。全パーティクル描画 (既定板ポリ / カスタムモデル) で共用。
-    // 頂点/インデックスは VS が SRV プルし、オフセットは per-instance VBV の StartInstanceLocation で
-    // 与えるため、ルート引数を含まない。
-    D3D12_INDIRECT_ARGUMENT_DESC argDesc{};
-    argDesc.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
-
-    D3D12_COMMAND_SIGNATURE_DESC sigDesc{};
-    sigDesc.ByteStride = sizeof(D3D12_DRAW_ARGUMENTS); // 16
-    sigDesc.NumArgumentDescs = 1;
-    sigDesc.pArgumentDescs = &argDesc;
-    sigDesc.NodeMask = 0;
-
-    HRESULT hr = dx12_->GetDevice()->CreateCommandSignature(
-      &sigDesc, nullptr, IID_PPV_ARGS(&drawCommandSignature_));
-    assert(SUCCEEDED(hr));
   }
 
 #ifdef TAKO_EDITOR

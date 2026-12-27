@@ -130,7 +130,10 @@ namespace Tako {
       if (!visibility.empty() && !visibility[i]) {
         continue;
       }
-      const DrawItem&              item  = items[i];
+      const DrawItem& item = items[i];
+      if (frustumCulling_ && filter.within && !filter.within->Intersects(item.boundsCenter, item.boundsRadius)) {
+        continue;
+      }
       const std::optional<int32_t> queue = FilterQueue(item, filter);
       if (!queue) {
         continue;
@@ -282,7 +285,15 @@ namespace Tako {
       .projectionInverse     = Mat4x4::Inverse(camera.GetProjectionMatrix()),
       .screenSize            = screenSize,
     };
-    return { .constants = dx12_->GetUploadAllocator().Push(constants), .position = camera.GetTranslate(), .frustum = Frustum::FromViewProjection(viewProjection) };
+    return MakeView(constants);
+  }
+
+  Renderer::RenderView Renderer::MakeView(const ViewConstants& constants)
+  {
+    return { .constants = dx12_->GetUploadAllocator().Push(constants),
+             .position  = constants.worldPosition,
+             .frustum   = Frustum::FromViewProjection(constants.viewProjection),
+             .values    = constants };
   }
 
   ShaderAsset& Renderer::RegisterShader(const std::string& name)

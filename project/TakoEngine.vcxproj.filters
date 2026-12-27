@@ -207,6 +207,9 @@
     <ClCompile Include="engine\gameplay\component\SkyBoxComponent.cpp">
       <Filter>gameplay\component</Filter>
     </ClCompile>
+    <ClCompile Include="engine\gameplay\component\PixelArtComponent.cpp">
+      <Filter>gameplay\component</Filter>
+    </ClCompile>
     <ClCompile Include="engine\gameplay\component\LightComponent.cpp">
       <Filter>gameplay\component</Filter>
     </ClCompile>
@@ -570,6 +573,9 @@
     <ClCompile Include="engine\graphics\render\AutoExposure.cpp">
       <Filter>graphics\render</Filter>
     </ClCompile>
+    <ClCompile Include="engine\graphics\render\TexelSplatting.cpp">
+      <Filter>graphics\render</Filter>
+    </ClCompile>
     <ClCompile Include="engine\graphics\render\PostProcess.cpp">
       <Filter>graphics\render</Filter>
     </ClCompile>
@@ -648,6 +654,9 @@
       <Filter>gameplay\component</Filter>
     </ClInclude>
     <ClInclude Include="engine\gameplay\component\SkyBoxComponent.h">
+      <Filter>gameplay\component</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\component\PixelArtComponent.h">
       <Filter>gameplay\component</Filter>
     </ClInclude>
     <ClInclude Include="engine\gameplay\component\LightComponent.h">
@@ -980,6 +989,9 @@
     <ClInclude Include="engine\graphics\3d\Shadow\ShadowRenderer.h">
       <Filter>graphics\3d\Shadow</Filter>
     </ClInclude>
+    <ClInclude Include="engine\graphics\3d\CubeFace.h">
+      <Filter>graphics\3d</Filter>
+    </ClInclude>
     <ClInclude Include="engine\graphics\3d\Shadow\ShadowMap.h">
       <Filter>graphics\3d\Shadow</Filter>
     </ClInclude>
@@ -1121,6 +1133,9 @@
     <ClInclude Include="engine\graphics\render\AutoExposure.h">
       <Filter>graphics\render</Filter>
     </ClInclude>
+    <ClInclude Include="engine\graphics\render\TexelSplatting.h">
+      <Filter>graphics\render</Filter>
+    </ClInclude>
     <ClInclude Include="engine\graphics\render\PostProcess.h">
       <Filter>graphics\render</Filter>
     </ClInclude>
@@ -1166,6 +1181,24 @@
       <Filter>shader\PostEffect</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\AutoExposure.CS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.CS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.VS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.PS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplatEye.PS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplatDepth.PS.hlsl">
+      <Filter>shader\PostEffect</Filter>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\PixelUpscale.PS.hlsl">
       <Filter>shader\PostEffect</Filter>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\ToneMap.PS.hlsl">
@@ -1333,6 +1366,15 @@
       <Filter>shader</Filter>
     </None>
     <None Include="engine\resources\shaders\Brdf.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="engine\resources\shaders\CubeFace.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="engine\resources\shaders\TexelSplat.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="engine\resources\shaders\TexelSplatEye.hlsli">
       <Filter>shader</Filter>
     </None>
     <None Include="engine\resources\shaders\SkyLight.hlsli">

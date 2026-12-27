@@ -119,6 +119,11 @@ namespace Tako {
     void CreateRenderTextureResource(GpuResource& rendertextureResource, uint32_t width, uint32_t height, DXGI_FORMAT format, const Color& clearColor);
 
     /// <summary>
+    /// DEPTH_WRITE 状態の D32 深度バッファを生成する
+    /// </summary>
+    GpuResource MakeDepthBuffer(uint32_t width, uint32_t height);
+
+    /// <summary>
     /// ビューポートとシザリング矩形をセット
     /// </summary>
     void SetViewPort();
@@ -282,11 +287,6 @@ namespace Tako {
     /// 深度バッファの生成
     /// </summary>
     void CreateDepthStencilResource();
-
-    /// <summary>
-    /// DEPTH_WRITE 状態の D32 深度バッファを生成する
-    /// </summary>
-    GpuResource MakeDepthBuffer(uint32_t width, uint32_t height);
 
     /// <summary>
     /// 縮小解像度中だけ、非エフェクトパス用にウィンドウ解像度の深度を作る（等倍なら解放する）

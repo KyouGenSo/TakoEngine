@@ -37,8 +37,9 @@ namespace Tako {
   /// 描画先のフォーマット（UNKNOWN はそのターゲットなし）
   /// </summary>
   struct RenderTargetFormats {
-    DXGI_FORMAT color = DXGI_FORMAT_UNKNOWN;
-    DXGI_FORMAT depth = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT color             = DXGI_FORMAT_UNKNOWN;
+    DXGI_FORMAT depth             = DXGI_FORMAT_UNKNOWN;
+    bool        keepAdditiveAlpha = false;  ///< Add と Screen で α を増やさない。(0,0,0,0) から描いて乗算済み α で重ねる層で、光を足すだけの物が奥を隠さないようにする
 
     bool operator==(const RenderTargetFormats&) const = default;
   };

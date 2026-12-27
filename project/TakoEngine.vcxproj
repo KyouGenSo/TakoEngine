@@ -164,6 +164,7 @@
     <ClCompile Include="engine\gameplay\component\ParticleSystemComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\PostProcessComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\SkyBoxComponent.cpp" />
+    <ClCompile Include="engine\gameplay\component\PixelArtComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\LightComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\CameraComponent.cpp" />
     <ClCompile Include="engine\core\reflection\GameSettings.cpp" />
@@ -329,6 +330,7 @@
     <ClCompile Include="engine\graphics\render\Renderer.cpp" />
     <ClCompile Include="engine\graphics\render\RenderGraph.cpp" />
     <ClCompile Include="engine\graphics\render\AutoExposure.cpp" />
+    <ClCompile Include="engine\graphics\render\TexelSplatting.cpp" />
     <ClCompile Include="engine\graphics\render\PostProcess.cpp" />
     <ClCompile Include="engine\graphics\render\RenderPipeline.cpp" />
     <ClCompile Include="engine\graphics\render\MaterialPropertyLayout.cpp" />
@@ -357,6 +359,7 @@
     <ClInclude Include="engine\gameplay\component\ParticleSystemComponent.h" />
     <ClInclude Include="engine\gameplay\component\PostProcessComponent.h" />
     <ClInclude Include="engine\gameplay\component\SkyBoxComponent.h" />
+    <ClInclude Include="engine\gameplay\component\PixelArtComponent.h" />
     <ClInclude Include="engine\gameplay\component\LightComponent.h" />
     <ClInclude Include="engine\gameplay\component\CameraComponent.h" />
     <ClInclude Include="engine\core\reflection\GameSettings.h" />
@@ -391,6 +394,7 @@
     <ClInclude Include="engine\graphics\3d\Object\InstancedObject3d.h" />
     <ClInclude Include="engine\graphics\3d\Shadow\ShadowMap.h" />
     <ClInclude Include="engine\graphics\3d\Shadow\ShadowRenderer.h" />
+    <ClInclude Include="engine\graphics\3d\CubeFace.h" />
     <ClInclude Include="engine\graphics\3d\SkyBox\SkyBox.h" />
     <ClInclude Include="engine\graphics\3d\Primitive\PrimitiveBuilder.h" />
     <ClInclude Include="engine\core\base\EnginePaths.h" />
@@ -514,6 +518,7 @@
     <ClInclude Include="engine\graphics\render\ShaderAsset.h" />
     <ClInclude Include="engine\graphics\render\RenderGraph.h" />
     <ClInclude Include="engine\graphics\render\AutoExposure.h" />
+    <ClInclude Include="engine\graphics\render\TexelSplatting.h" />
     <ClInclude Include="engine\graphics\render\PostProcess.h" />
     <ClInclude Include="engine\graphics\render\RenderPipeline.h" />
     <ClInclude Include="engine\graphics\render\RenderEvent.h" />
@@ -612,6 +617,24 @@
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\AutoExposure.CS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.CS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.VS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplat.PS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplatEye.PS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\TexelSplatDepth.PS.hlsl">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="engine\resources\shaders\PixelUpscale.PS.hlsl">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="engine\resources\shaders\ToneMap.PS.hlsl">
@@ -732,6 +755,9 @@
     <None Include="engine\resources\shaders\Shadow.hlsli" />
     <None Include="engine\resources\shaders\Light.hlsli" />
     <None Include="engine\resources\shaders\Brdf.hlsli" />
+    <None Include="engine\resources\shaders\CubeFace.hlsli" />
+    <None Include="engine\resources\shaders\TexelSplat.hlsli" />
+    <None Include="engine\resources\shaders\TexelSplatEye.hlsli" />
     <None Include="engine\resources\shaders\PBR.hlsli" />
     <None Include="engine\resources\shaders\SkyLight.hlsli" />
   </ItemGroup>
