@@ -18,6 +18,8 @@
 #include "ShadowRenderer.h"
 #include "DecalManager.h"
 #include "Input.h"
+#include "NetworkManager.h"
+#include "NetworkSelfTest.h"
 #include "ProjectSettings.h"
 #include "PhysicsWorld.h"
 #include "StringUtility.h"
@@ -148,6 +150,7 @@ namespace Tako {
     // 期待値は既定の重力と層の表が前提なので、プロジェクトの設定を読む前に確かめる
     RunSceneSelfTest();
     RunPhysicsSelfTest();
+    RunNetworkSelfTest();
 #endif
 
     // 設定の適用先（Audio・Shadow 等）が揃ってから読み込む
@@ -183,12 +186,19 @@ namespace Tako {
 
     // 個人設定の起動シーン（LoadEditorSettings が読む）が入った後に切り替える
     SceneManager::GetInstance()->ChangeToStartupScene();
+
+    NetworkManager::GetInstance()->StartFromCommandLine();
   }
 
   void TakoFramework::Finalize()
   {
-    // シーンマネージャーの終了処理（最初に実行）
+    // つないだ相手に終わりを知らせる（知らせないと、相手は時間切れまで待つ）
+    NetworkManager::GetInstance()->Shutdown();
+
     SceneManager::GetInstance()->Finalize();
+
+    // Network Object が消えるときに登録を外すので、シーンの後
+    NetworkManager::GetInstance()->Finalize();
 
     // 文字のバッファとマテリアルを持つので、Renderer と Font より先に消す
     profileOverlay_.reset();
@@ -293,6 +303,10 @@ namespace Tako {
 
     Font::BeginFrame();
 
+    const uint32_t receiveScope = profiler.BeginCpuScope("Network Receive");
+    NetworkManager::GetInstance()->Receive();
+    profiler.EndScope(receiveScope);
+
     // Actor の生成・削除と Play / Stop は、一時停止中もここで行う（前のフレームの GPU 処理は EndDraw で終わっている）
     const uint32_t spawnScope = profiler.BeginCpuScope("Spawn / Destroy");
     SceneManager::GetInstance()->UpdateAlways();
@@ -303,6 +317,10 @@ namespace Tako {
     if (!FrameTimer::GetInstance()->IsFrozen()) {
       SceneManager::GetInstance()->Update();
     }
+
+    const uint32_t sendScope = profiler.BeginCpuScope("Network Send");
+    NetworkManager::GetInstance()->Send();
+    profiler.EndScope(sendScope);
 
     const uint32_t particleScope = profiler.BeginCpuScope("Particles");
     GPUParticle::GetInstance()->Update();

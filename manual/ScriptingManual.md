@@ -22,7 +22,8 @@ TakoEngine でゲームの動きを書くための手引きです。C++ は書�
 13. [色](#13-色)
 14. [ログとデバッグ表示](#14-ログとデバッグ表示)
 15. [コンポーネントの関数](#15-コンポーネントの関数)
-16. [よくある失敗](#16-よくある失敗)
+16. [マルチプレイ](#16-マルチプレイ)
+17. [よくある失敗](#17-よくある失敗)
 - [付録 ヘッダーの場所](#付録-ヘッダーの場所)
 
 ## 1. 基本
@@ -194,6 +195,7 @@ include の書き方です。
 | `void OnCollisionExit(const Tako::Collision& collision)` | 離れた。どちらかの Collider が止められたときも呼ばれる |
 | `void OnControllerColliderHit(const Tako::ControllerColliderHit& hit)` | 同じ Actor の Character Controller が、壁・床などの実体に触れている間、物理のステップの後（[11.7](#117-キャラクターcharacter-controller)） |
 | `void OnJointBreak(float breakForce)` | 同じ Actor の Joint が、`Break Force` より強い力を受けて外れた（[11.8](#118-ジョイントjoint)） |
+| `void OnReplicated()` | 通信中、サーバーで変わった `Replicated` の値が、この PC に届いた後（[16.4](#164-変数を同期するreplicated)） |
 | `void OnActiveChanged(bool active)` | Actor の Active（自分か親のどれか）が切り替わった次のフレームの頭。Edit 中も呼ばれる |
 | `void OnSiblingRemoved(Tako::Component* removed)` | 同じ Actor の他のコンポーネントが、これから外される。Edit 中も呼ばれる |
 | `bool TickWhilePaused() const` | `true` を返すと、シーンのポーズ中も `Tick` と `LateTick` が呼ばれる（`FixedTick` は呼ばれない） |
@@ -289,6 +291,7 @@ class ScoreCounter : public Tako::Script {
 | `EnumAsInt` | enum を、名前でなく数値で保存する |
 | `Asset = "種類"` | `std::string` を、アセットの欄にする（[5.4](#54-アセットの欄)） |
 | `ActorWith = "型名"` | `ActorRef` の一覧を、その型のコンポーネントかスクリプトを持つ Actor に絞る |
+| `Replicated` | 通信中、サーバーの値を全部の PC に送る（[16.4](#164-変数を同期するreplicated)） |
 | `Required` | `ActorRef`・`std::string` が空の間、欄を赤くする |
 | `ShowIf = 式` | 式が `false` の間、欄を Inspector に出さない（値は残り、保存もされる）。式には、同じクラスのメンバーを書ける |
 
@@ -1102,6 +1105,9 @@ bool ScoreCounter::DrawCustomImGui() {
 | Sky Box | `SkyBoxComponent` | キューブマップの空を描く。Sky Light Intensity の強さで、`PBR` シェーダーの描画物を照らす |
 | UI Layout | `UILayoutComponent` | UI Editor で作ったレイアウトを、画面に出す |
 | Behavior Tree | `BehaviorTreeComponent` | Actor をビヘイビアツリーで動かす |
+| Network Object | `NetworkObjectComponent` | 通信で同期する Actor の印（[16. マルチプレイ](#16-マルチプレイ)） |
+| Network Transform | `NetworkTransformComponent` | 位置・向き・大きさを、他の PC へ送る（[16.3](#163-同期する-actor-を作る)） |
+| Network Character | `NetworkCharacterComponent` | 自分のキャラクターを、サーバーの返事を待たずに動かす（[16.6](#166-自分のキャラクターを動かす)） |
 | Script | `ScriptComponent` | スクリプトを 1 つ入れる |
 
 Light・Sky Box には、スクリプトから呼ぶ関数はありません。値は Inspector で決めます。
@@ -1574,7 +1580,252 @@ Blackboard には、`BeginPlay` から値を入れられます。キー `"owner"
 | `GetScriptName()` | スクリプトの型名 |
 | `SetScript(typeName)` | スクリプトを替える。同じキーの値は引き継ぐ |
 
-## 16. よくある失敗
+## 16. マルチプレイ
+
+他の PC とつないで、同じシーンで一緒に遊ぶ機能です。1 人が**ホスト**（サーバーを兼ねるプレイヤー）になり、他の人が**クライアント**として参加します。考え方と既定の動きは、Unity の Netcode for GameObjects に合わせてあります。
+
+IP アドレスでつなげるのは、同じ PC と LAN の PC です（ルーターのポートを開ければ、離れた所からもつなげます）。通信は暗号化されません。部屋番号で離れた人とつなぐには、ゲームで通信路を用意します（[16.8](#168-通信路を差し替える部屋番号でつなぐ)）。
+
+### 16.1 サーバーが決める
+
+ゲームの進み方（敵を出す・当たったか・体力を減らす）は、サーバーだけが決めます。クライアントは、自分の操作を送り、サーバーが決めた結果を受け取って表示します。
+
+どの PC でも、同じスクリプトが動きます。サーバーだけで行う処理は、`NetworkManager::HasAuthority()` で分けます。1 人で遊んでいる（つないでいない）間も `true` なので、1 人用と同じコードで書けます。
+
+| サーバーから全員に届く物 | 使う物 |
+|---|---|
+| Actor の生成と削除 | Network Object コンポーネント |
+| 位置・向き・大きさ | Network Transform コンポーネント |
+| 変数の値 | `TPROPERTY(Replicated)`（[16.4](#164-変数を同期するreplicated)） |
+| シーンの切り替え | `ChangeScene` をサーバーで呼ぶ |
+
+### 16.2 つなぐ
+
+ヘッダーは `NetworkManager.h` です。`Tako::NetworkManager::GetInstance()` から呼びます。
+
+| 関数 | 意味 |
+|---|---|
+| `StartHost()` | 今のシーンのまま、ホストになる。ポートは `StartHost(port)` で変えられる（既定は 7777）。Play 中でない・ポートを使えないときは `false` |
+| `StartClient(address)`、`StartClient(address, port)` | その IP アドレスのホストに参加する。つながると、ホストと同じシーンに切り替わる |
+| `StartHost(transport)`、`StartClient(transport)` | ゲームで作った通信路でつなぐ（[16.8](#168-通信路を差し替える部屋番号でつなぐ)） |
+| `GetRoomCode()` | 参加する人に教える部屋番号。IP アドレスでつなぐときと、部屋がまだできていない間は空 |
+| `StartServer()` | サーバーだけになる（その PC のプレイヤーは居ない） |
+| `Shutdown()` | やめる。ホストがやめると、全員が切れる。シーンはそのまま残る |
+| `SetMaxPlayers(count)` | ホストも数えた、遊べる人数（既定は 4）。`StartHost` の前に呼ぶ |
+| `DisconnectClient(client)` | プレイヤーを 1 人切る（サーバーだけ） |
+| `HasAuthority()` | ゲームの進み方を決めてよいか（サーバーか、つないでいない） |
+| `IsServer()`、`IsHost()`、`IsClient()`、`IsOffline()` | 今の状態。ホストは `IsServer()` も `IsClient()` も `true` |
+| `GetLocalClientId()`、`GetClientIds()` | 自分の番号と、参加しているプレイヤーの番号の一覧（一覧はサーバーだけ）。ホストは 0 |
+
+参加と切断は、イベント（[8.2](#82-イベントで知らせる)）で届きます。
+
+| イベント | 届く PC | 値 |
+|---|---|---|
+| `NetworkManager::kClientConnectedEvent` | サーバー。他のプレイヤーが入った | `Tako::ClientId` |
+| `NetworkManager::kClientDisconnectedEvent` | サーバー。他のプレイヤーが抜けた | `Tako::ClientId` |
+| `NetworkManager::kDisconnectedEvent` | クライアント。つながらなかったか、切れた。部屋を作れなかったホストにも届く | `Tako::NetworkManager::DisconnectReason` |
+
+プレイヤーを人数分だけ出す例です。
+
+```cpp
+void OnlineGame::BeginPlay() {
+    Tako::NetworkManager* network = Tako::NetworkManager::GetInstance();
+    // つながらなかった・切れたときに、クライアントに届く
+    Subscribe(Tako::NetworkManager::kDisconnectedEvent, [this](const std::any& reason) {
+        Tako::Logger::Log("%s\n", Tako::NetworkManager::ToString(std::any_cast<Tako::NetworkManager::DisconnectReason>(reason)));
+        Tako::SceneManager::GetInstance()->ChangeScene(titleScene_);
+    });
+    // プレイヤーを出すのは、サーバー（か、1 人で遊んでいる PC）だけ。クライアントには、出した物が届く
+    if (!network->HasAuthority()) {
+        return;
+    }
+    for (Tako::ClientId client : network->GetClientIds()) {
+        SpawnPlayer(client);
+    }
+    Subscribe(Tako::NetworkManager::kClientConnectedEvent, [this](const std::any& client) {
+        SpawnPlayer(std::any_cast<Tako::ClientId>(client));
+    });
+}
+```
+
+- 全員が同じビルドのゲームを使います。スクリプトの種類か `Replicated` の変数が違う PC とは、つながりません
+- サーバーが落ちたり回線が切れたりしたときは、15 秒ほどで切れたとみなします
+- ホストになった PC では、最初に Windows のファイアウォールの確認が出ます。許可しないと、他の PC から参加できません
+
+### 16.3 同期する Actor を作る
+
+プレハブの根に、次のコンポーネントを付けます。サーバーで `Spawn` すると全部の PC に現れ、サーバーで `Destroy` すると全部の PC で消えます。途中から参加した人にも、今ある物が届きます。
+
+| コンポーネント | 付ける物 |
+|---|---|
+| **Network Object** | 同期する Actor 全部。`Destroy With Owner` がオンなら、持ち主のプレイヤーが抜けたときに消える |
+| **Network Transform** | 動く物。位置・向き・大きさを送る（子の Actor にも付けられる） |
+| **Network Character** | プレイヤーが操作する、Character Controller の付いた Actor（[16.6](#166-自分のキャラクターを動かす)） |
+
+- シーンに置いた Actor にも付けられます
+- Actor には持ち主のプレイヤーが居ます。最初はサーバーで、`SetOwnerClientId` で変えます。`IsOwner()` は、その PC のプレイヤーが持ち主のときに `true` です
+- クライアントで `Spawn` した物は、その PC にだけ現れます（エフェクトなど、見た目だけの物に使います）
+- クライアントの Network Transform は、届いた位置を 0.1 秒遅れで滑らかにつなぎます。同じ Actor の Rigidbody は Kinematic になり、物理の計算はサーバーだけが行います
+- 離れた所へ一瞬で移すときは、Network Transform の `Teleport(position, rotation)` を使います。位置を書くだけだと、他の PC では間を滑って見えます
+- Network Transform の `Authority` を `Owner` にすると、持ち主の PC が位置を決めます。操作の遅れが無く、スクリプトも 1 人用のままで済みますが、持ち主のずるを止められません。協力するゲームに向きます
+- 親子の付け替え、実行中に足したコンポーネント、Active は同期しません
+
+```cpp
+void OnlineGame::SpawnPlayer(Tako::ClientId client) {
+    if (Tako::Actor* player = GetOwner()->GetScene()->Spawn(playerPrefab_)) {
+        player->GetTransform().translate = { static_cast<float>(client) * 2.0f, 1.0f, 0.0f };
+        player->GetComponent<Tako::NetworkObjectComponent>()->SetOwnerClientId(client);
+    }
+}
+```
+
+### 16.4 変数を同期する（Replicated）
+
+`TPROPERTY` に `Replicated` を付けると、サーバーで変えた値が全部の PC に届きます。Network Object の付いた Actor と、その子に付けたスクリプトで使えます。
+
+```cpp
+    TPROPERTY(Visible, Replicated)
+    int32_t hp_ = 100;
+```
+
+クライアントで値が変わると、`OnReplicated` が呼ばれます（サーバーでは呼ばれません）。
+
+```cpp
+// サーバーの値が、この PC に届いた
+void OnlinePlayer::OnReplicated() {
+    Tako::Logger::Log("%s hp %d\n", GetOwner()->GetName().c_str(), hp_);
+}
+```
+
+- 変えてよいのはサーバーだけです。クライアントで変えても、他の PC には届きません
+- 届くのは最後の値です。短い間に何度も変えると、途中の値は飛びます。1 回ずつ全部伝えたい事には、RPC を使います
+
+### 16.5 他の PC の関数を呼ぶ（RPC）
+
+「攻撃のキーを押した」「エフェクトを出す」のような 1 回きりの事は、RPC で送ります。全部の PC の `BeginPlay` で、名前と関数を登録しておきます。引数は、`TSTRUCT` 1 つか、無しです。
+
+```cpp
+    object_->RegisterRpc<OnlineAttack>(this, "Attack", [this](const OnlineAttack& attack, Tako::ClientId) { Attack(attack); });
+    object_->RegisterRpc(this, "PlayAttackEffect", [this](Tako::ClientId) { Tako::Logger::Log("%s attacked\n", GetOwner()->GetName().c_str()); });
+```
+
+`object_` は、同じ Actor の Network Object（`Tako::NetworkObjectComponent`）です。送る側は、名前と相手を渡します。
+
+```cpp
+void OnlinePlayer::Tick(float) {
+    // 自分のプレイヤーでなければ、キーを読まない
+    if (!object_->IsOwner()) {
+        return;
+    }
+    if (Tako::Input::GetInstance()->TriggerKey(DIK_E)) {
+        const float yaw = GetOwner()->GetTransform().rotate.y;
+        object_->SendRpc(Tako::RpcTarget::Server, "Attack", OnlineAttack{ { std::sin(yaw), 0.0f, std::cos(yaw) } });
+    }
+}
+
+// サーバーで呼ばれる。当たったかどうかは、サーバーが決める
+void OnlinePlayer::Attack(const OnlineAttack& attack) {
+    if (attack.direction.Length() <= 0.0f) {
+        return;
+    }
+    const auto hit = Tako::PhysicsWorld::GetInstance()->Raycast(GetOwner()->GetWorldPosition(), attack.direction, 2.0f);
+    if (auto* target = hit ? hit->actor->GetScript<OnlinePlayer>() : nullptr) {
+        target->TakeDamage(10);
+    }
+    object_->SendRpc(Tako::RpcTarget::ClientsAndHost, "PlayAttackEffect");
+}
+```
+
+| `RpcTarget` | 呼ばれる PC | 送れる PC |
+|---|---|---|
+| `Server` | サーバー | 全部（既定では、その Actor の持ち主だけ） |
+| `Owner` | Actor の持ち主 | サーバー |
+| `ClientsAndHost` | 全部のプレイヤー | サーバー |
+
+- 必ず、送った順に届きます。つないでいない間は、その場で呼ばれます
+- 持ち主でない人からも受け取るときは（扉を開ける、など）、`RegisterRpc` の最後に `Tako::RpcPermission::Everyone` を渡します
+- サーバーに届く引数は、相手の PC が書いた値です。範囲を確かめてから使います
+
+### 16.6 自分のキャラクターを動かす
+
+サーバーの返事を待ってから動くと、操作が往復の時間だけ遅れます。**Network Character** は、自分のキャラクターを自分の PC ですぐに動かしながら、同じ入力をサーバーにも送って動かします。サーバーの結果とずれたときは、サーバーの位置からやり直します。
+
+使うには、キーを読む関数と、入力から速度を決める関数を渡します。`FixedTick` で動かす代わりに、これだけを書きます。
+
+```cpp
+    GetOwner()->GetComponent<Tako::NetworkCharacterComponent>()->SetMovement<OnlineInput>(
+        [this] { return ReadInput(); },
+        [this](const OnlineInput& input, float) { Move(input); });
+```
+
+```cpp
+// 持ち主の PC で、物理のステップごとに呼ばれる
+OnlineInput OnlinePlayer::ReadInput() const {
+    const Tako::Input* keys = Tako::Input::GetInstance();
+    OnlineInput        input;
+    input.move.x = (keys->PushKey(DIK_D) ? 1.0f : 0.0f) - (keys->PushKey(DIK_A) ? 1.0f : 0.0f);
+    input.move.y = (keys->PushKey(DIK_W) ? 1.0f : 0.0f) - (keys->PushKey(DIK_S) ? 1.0f : 0.0f);
+    input.jump   = keys->PushKey(DIK_SPACE);
+    return input;
+}
+
+// 持ち主の PC とサーバーの両方で呼ばれる。同じ入力なら、同じ動きになるように書く
+void OnlinePlayer::Move(const OnlineInput& input) {
+    // 入力は相手の PC が書いた値なので、範囲を確かめる（確かめないと、大きい値を送って速く動ける）
+    const float x = std::clamp(input.move.x, -1.0f, 1.0f);
+    const float z = std::clamp(input.move.y, -1.0f, 1.0f);
+
+    Tako::Vector3 velocity = controller_->GetVelocity();
+    velocity.x = x * speed_;
+    velocity.z = z * speed_;
+    if (input.jump && controller_->IsGrounded()) {
+        velocity.y = jumpSpeed_;
+    }
+    controller_->SetVelocity(velocity);
+    if (x != 0.0f || z != 0.0f) {
+        GetOwner()->GetTransform().rotate.y = std::atan2(x, z);
+    }
+}
+```
+
+- 入力には、`PushKey` のような「押している間」の値を入れます。`TriggerKey` の「押した瞬間」は、フレームとステップの数が違うので、抜けたり 2 回になったりします
+- 動きは、`input` と Character Controller の値だけで決めます。やり直しのときに、同じステップが何度も呼ばれるためです。音やエフェクトを出すときは、`IsReplaying()` が `false` のときだけにします
+- 空中で跳べる残りの回数のように、次のステップに持ち越す値があるときは、`TSTRUCT` にまとめて `SetMovement<Input>(state, 読む関数, 動かす関数)` の形で渡します。ずれたときに、この値もサーバーの値に戻ります
+- Network Transform の `Authority` は、`Server`（既定）のままにします
+- 位置を直接書き換えず、`SetVelocity` で動かします
+- 自分の撃った弾は、自分の PC には少し遅れて現れます。歩いて弾に追い付くと引っ掛かるので、撃った人と弾は `IgnoreCollision`（[11.9](#119-当たらない組ignorecollision)）で当たらなくします
+
+### 16.7 1 台の PC で試す
+
+エディタか、Release の exe を 2 つ起動し、片方をホスト、もう片方をクライアントにします。引数を付けると、起動してすぐにつなぎます。
+
+| 引数 | 意味 |
+|---|---|
+| `--host`、`--host=127.0.0.1:7777` | 起動時のシーンで、ホストになる。`127.0.0.1` を付けると同じ PC からだけつながり、ファイアウォールの確認が出ない |
+| `--join`、`--join=192.168.0.2:7777` | 参加する。アドレスを省くと、同じ PC のホスト |
+| `--server` | サーバーだけになる |
+
+エディタの View メニューの **Network** の窓では、つなぐ・切る操作と、往復の時間・通信量の確認ができます。Simulated Conditions の Latency と Packet Loss で、遅い回線を再現できます。離れた PC と遊ぶゲームは、Latency 50 ms・Packet Loss 5 % くらいでも試します。
+
+### 16.8 通信路を差し替える（部屋番号でつなぐ）
+
+ポートを開けずに離れた人とつなぐには、部屋と中継のサービス（Epic Online Services・Steam など）を使います。エンジンにはどのサービスも入っていません。`Tako::NetworkTransport`（`NetworkTransport.h`）を継承したクラスをゲームに作り、`StartHost` か `StartClient` に `std::unique_ptr` で渡します。同期・RPC・シーンの切り替えは、IP アドレスでつなぐときと同じに動きます。
+
+| 上書きする関数 | する事 |
+|---|---|
+| `Poll(events)` | 毎フレーム呼ばれる。サービスの処理を進め、起きた事（`Connected`・`Disconnected`・`Received`・`Failed`）を `events` に足す |
+| `Send(peer, data, isReliable)` | 1 つの相手に送る。`isReliable` が `true` の物は、必ず、送った順に届ける。大きさは `kMaxPacketSize`（1100 バイト）まで |
+| `Flush()` | 溜めてある物を送り出す。`Send` ですぐに送るなら、何もしない |
+| `Disconnect(peer)` | 送りかけの物を送り終えてから切る |
+| `GetRoomCode()` | 部屋番号を返す。上書きしなければ空 |
+| `GetConnectTimeout()` | クライアントが諦めるまでの秒数。上書きしなければ 10 秒 |
+
+- 相手の番号（`peer`）は 1 から付け、使い回しません。同じ人が入り直したときも、新しい番号にします
+- 15 秒ほど何も届かない相手は、エンジンが `Disconnect` を呼んで切ります。通信路で時間を数える必要はありません
+- 部屋を作れない・見つからないときは `Failed` を足します。通信が終わり、`kDisconnectedEvent` が `ConnectFailed` で届きます
+- Play を止めたときと、エディタがスクリプトを読み直す前に、通信路は消されます。サービスから後で呼ばれる関数は、デストラクターで外します
+
+## 17. よくある失敗
 
 | 症状 | 原因 | 直し方 |
 |---|---|---|
@@ -1608,6 +1859,11 @@ Blackboard には、`BeginPlay` から値を入れられます。キー `"owner"
 | メンバー名を変えたら、Inspector の値が初期値に戻った | 保存のキーは、メンバー名から決まる | 名前を戻すか、`PostLoad` で古いキーを読み替える |
 | クラス名を変えたら、Actor のスクリプトが見つからなくなった | Script コンポーネントは、スクリプトを型名で覚えている | 名前を戻すか、Script の欄で選び直す（保存してあった値は捨てられず、シーンファイルに残る） |
 | Inspector の表示が点滅する | `DrawCustomImGui` の中で `ImGui::Begin` を呼んでいる | 別の窓を作らず、Inspector の中に描く |
+| 他の PC から参加できない | ホストの PC のファイアウォールで、ゲームの通信を許可していない | Windows の設定で許可する |
+| | 別の回線（別の家）につなごうとしている | ホストのルーターのポート（既定は UDP の 7777）を開けるか、部屋番号でつなぐ通信路を使う（[16.8](#168-通信路を差し替える部屋番号でつなぐ)） |
+| 出した Actor が、他の PC に現れない | クライアントで `Spawn` している。または、プレハブの根に Network Object が無い | サーバーで `Spawn` する。プレハブの根に Network Object を付ける |
+| クライアントのキャラクターが、すぐ元の位置に戻される | Network Transform の `Authority` が `Server` のまま、クライアントで動かしている | Network Character を使うか、`Authority` を `Owner` にする |
+| Network Character のキャラクターが、よく引き戻される | 動かす関数が、`input` 以外の値（`Tick` で変えた値など）を使っている | 使う値を入力か、`SetMovement` に渡す `state` に入れる |
 | エンジンを新しくしたら、エディタが落ちる | 古い `Game.dll` が、新しいエンジンと合っていない | ゲームをビルドし直してから、エディタを開く |
 
 ## 付録 ヘッダーの場所
@@ -1625,6 +1881,8 @@ Blackboard には、`BeginPlay` から値を入れられます。キー `"owner"
 | `gameplay/scene/transition/TransitionManager.h` | シーンの切り替えの演出 |
 | `gameplay/component/*.h` | エンジンのコンポーネント |
 | `gameplay/physics/PhysicsWorld.h` | レイキャスト、当たり判定の層と当たる組み合わせ、重力 |
+| `gameplay/network/*.h` | 通信（`NetworkManager`）と、同期するコンポーネント |
+| `core/network/NetworkTransport.h` | 通信路の基底クラス |
 | `gameplay/ai/BehaviorTree/Runtime/BehaviorTree.h`、`Core/BTBlackboard.h` | ビヘイビアツリーと Blackboard |
 | `core/reflection/Reflection.h` | `TCLASS`・`TPROPERTY` などの印と、指定子の説明 |
 | `core/reflection/TObject.h` | `PostEditChange`・`PostLoad`・`PostSave`・`DrawCustomImGui` |

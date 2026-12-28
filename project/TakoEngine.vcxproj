@@ -76,7 +76,7 @@
       <RuntimeLibrary>$(TakoRuntimeLibrary)</RuntimeLibrary>
       <TreatWarningAsError>true</TreatWarningAsError>
       <DisableSpecificWarnings>4251;4275;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(TakoEngineIncludes);$(TakoEngineExternals)miniaudio;$(TakoEngineExternals)JoltPhysics;$(ProjectDir)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(TakoEngineIncludes);$(TakoEngineExternals)miniaudio;$(TakoEngineExternals)JoltPhysics;$(TakoEngineExternals)enet\include;$(ProjectDir)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -119,7 +119,7 @@
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <RuntimeLibrary>$(TakoRuntimeLibrary)</RuntimeLibrary>
-      <AdditionalIncludeDirectories>$(TakoEngineIncludes);$(TakoEngineSrc)editor\BehaviorTree;$(TakoEngineExternals)imgui-node-editor;$(TakoEngineExternals)miniaudio;$(TakoEngineExternals)JoltPhysics;$(ProjectDir)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(TakoEngineIncludes);$(TakoEngineSrc)editor\BehaviorTree;$(TakoEngineExternals)imgui-node-editor;$(TakoEngineExternals)miniaudio;$(TakoEngineExternals)JoltPhysics;$(TakoEngineExternals)enet\include;$(ProjectDir)</AdditionalIncludeDirectories>
     </ClCompile>
     <Lib>
       <AdditionalLibraryDirectories>$(ProjectDir)externals\assimp\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -158,6 +158,45 @@
     <ClCompile Include="engine\gameplay\scene\SceneSelfTest.cpp" />
     <ClCompile Include="engine\gameplay\physics\PhysicsSelfTest.cpp" />
     <ClCompile Include="engine\gameplay\physics\PhysicsWorld.cpp" />
+    <ClCompile Include="engine\core\network\EnetTransport.cpp" />
+    <ClCompile Include="engine\core\reflection\BinaryPropertyVisitor.cpp" />
+    <ClCompile Include="engine\gameplay\network\NetworkCharacterComponent.cpp" />
+    <ClCompile Include="engine\gameplay\network\NetworkManager.cpp" />
+    <ClCompile Include="engine\gameplay\network\NetworkObjectComponent.cpp" />
+    <ClCompile Include="engine\gameplay\network\NetworkSelfTest.cpp" />
+    <ClCompile Include="engine\gameplay\network\NetworkTransformComponent.cpp" />
+    <ClCompile Include="externals\enet\callbacks.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\compress.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\host.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\list.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\packet.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\peer.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\protocol.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="externals\enet\win32.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
     <ClCompile Include="engine\gameplay\component\UILayoutComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\AudioSourceComponent.cpp" />
     <ClCompile Include="engine\gameplay\component\AnimatorComponent.cpp" />
@@ -352,6 +391,16 @@
     <ClInclude Include="engine\gameplay\scene\SceneSelfTest.h" />
     <ClInclude Include="engine\gameplay\physics\PhysicsSelfTest.h" />
     <ClInclude Include="engine\gameplay\physics\PhysicsWorld.h" />
+    <ClInclude Include="engine\core\network\ByteStream.h" />
+    <ClInclude Include="engine\core\network\EnetTransport.h" />
+    <ClInclude Include="engine\core\network\MessageStream.h" />
+    <ClInclude Include="engine\core\network\NetworkTransport.h" />
+    <ClInclude Include="engine\core\reflection\BinaryPropertyVisitor.h" />
+    <ClInclude Include="engine\gameplay\network\NetworkCharacterComponent.h" />
+    <ClInclude Include="engine\gameplay\network\NetworkManager.h" />
+    <ClInclude Include="engine\gameplay\network\NetworkObjectComponent.h" />
+    <ClInclude Include="engine\gameplay\network\NetworkSelfTest.h" />
+    <ClInclude Include="engine\gameplay\network\NetworkTransformComponent.h" />
     <ClInclude Include="engine\gameplay\actor\ActorRef.h" />
     <ClInclude Include="engine\gameplay\component\UILayoutComponent.h" />
     <ClInclude Include="engine\gameplay\component\AudioSourceComponent.h" />

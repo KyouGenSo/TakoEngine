@@ -26,6 +26,7 @@ namespace Tako::WindowTitle {
   inline constexpr const char* kEngineSettings        = TAKO_WINDOW_TITLE(ICON_FA_GEAR, "Engine Settings");
   inline constexpr const char* kInputDebug            = TAKO_WINDOW_TITLE(ICON_FA_KEYBOARD, "Input Debug");
   inline constexpr const char* kCollisionDebug        = TAKO_WINDOW_TITLE(ICON_FA_VECTOR_SQUARE, "Collision Debug");
+  inline constexpr const char* kNetwork               = TAKO_WINDOW_TITLE(ICON_FA_NETWORK_WIRED, "Network");
   inline constexpr const char* kParticleEditor        = TAKO_WINDOW_TITLE(ICON_FA_BURST, "Particle Editor");
   inline constexpr const char* kPrimitiveEditor       = TAKO_WINDOW_TITLE(ICON_FA_SHAPES, "Primitive Editor");
   inline constexpr const char* kMaterialEditor        = TAKO_WINDOW_TITLE(ICON_FA_PALETTE, "Material Editor");

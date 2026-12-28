@@ -4,6 +4,7 @@
 
 #include <json_fwd.hpp>
 
+#include <cstdint>
 #include <memory>
 
 namespace Tako {
@@ -55,7 +56,7 @@ namespace Tako {
     void Finalize();
 
     /// <summary>
-    /// 次のシーン予約（デフォルトのフェード演出）
+    /// 次のシーン予約（デフォルトのフェード演出）。通信中は、サーバーで呼ぶと全員が切り替わり、クライアントでは切り替わらない
     /// </summary>
     /// <param name="sceneName">次のシーン名</param>
     void ChangeScene(const std::string& sceneName);
@@ -155,6 +156,16 @@ namespace Tako {
     bool CanReloadModule() const { return !nextScene_; }
 
     /// <summary>
+    /// 次のシーンを予約してから、入れ替わるまで true
+    /// </summary>
+    bool IsChangingScene() const { return nextScene_ != nullptr; }
+
+    /// <summary>
+    /// シーンを作って始めるたびに増える番号。同じ名前のシーンを読み直したことも分かる
+    /// </summary>
+    uint32_t GetSceneSerial() const { return sceneSerial_; }
+
+    /// <summary>
     /// シーンを替えても残る値（スコア、選んだステージなど）。キーと値はゲームが決める。エディタの Stop で空に戻る
     /// </summary>
     nlohmann::json& GetSessionData();
@@ -186,6 +197,7 @@ namespace Tako {
     std::unique_ptr<BaseScene> nextScene_;         ///< 次のシーン
     std::string                currentSceneName_;  ///< scene_ のシーンファイルの名前
     std::string                nextSceneName_;
+    uint32_t                   sceneSerial_ = 0;
 
     float transitionTime_ = 0.5f;  ///< シーン遷移アニメーション時間
 

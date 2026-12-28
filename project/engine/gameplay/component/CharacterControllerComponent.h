@@ -68,6 +68,12 @@ namespace Tako {
     /// <returns>伸ばした先が何かにふさがれていたら（低い天井の下で立とうとした、など）、変えずに false</returns>
     bool SetHeight(float height);
 
+    /// <summary>
+    /// false にすると、物理のステップで動かなくなる（重力も受けない）。当たりは残る。
+    /// 他の PC で動いているキャラクターを、送られてきた位置に置くとき（Network Transform と Network Character）に使う
+    /// </summary>
+    void SetSimulated(bool isSimulated);
+
     //=====================================
     //Getter
     //=====================================
@@ -104,6 +110,11 @@ namespace Tako {
 
     float GetMass() const { return mass_; }
 
+    /// <summary>
+    /// 物理の中のキャラクター。Play 中でなければ PhysicsWorld::kInvalidCharacter
+    /// </summary>
+    PhysicsWorld::CharacterHandle GetCharacter() const { return character_; }
+
   private: //非公開関数
     void CreateCharacter();
 
@@ -131,7 +142,8 @@ namespace Tako {
     TPROPERTY()
     uint32_t layer_             = PhysicsWorld::kDefaultLayer;
 
-    PhysicsWorld::CharacterHandle character_ = PhysicsWorld::kInvalidCharacter;
+    PhysicsWorld::CharacterHandle character_   = PhysicsWorld::kInvalidCharacter;
+    bool                          isSimulated_ = true;
   };
 
 } // namespace Tako

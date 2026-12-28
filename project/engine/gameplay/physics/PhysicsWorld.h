@@ -123,6 +123,15 @@ namespace Tako {
       bool       ridesGround   = false;          ///< 立っている床（動く Kinematic のボディなど）の速度を、動きに足す（動く足場に付いていく）
     };
 
+    /// <summary>
+    /// キャラクターの動きを、途中からやり直すための状態
+    /// </summary>
+    struct CharacterState {
+      Vector3 position{};
+      Vector3 velocity{};
+      Vector3 groundVelocity{};  ///< 最後のステップで動きに足した、床の速度（ridesGround のとき）
+    };
+
     enum class JointType : uint8_t {
       Fixed,     ///< 相手との位置と向きを、今のまま固める
       Point,     ///< 1 点でつなぐ（向きは自由）
@@ -352,6 +361,27 @@ namespace Tako {
     /// <returns>伸ばした先が何かにふさがれていたら、変えずに false</returns>
     bool SetCharacterHeight(CharacterHandle character, float height);
 
+    /// <summary>
+    /// false にすると、Step で動かなくなる（重力も受けない）。当たりは残り、位置は Actor と StepCharacter だけが動かす
+    /// </summary>
+    void SetCharacterSimulated(CharacterHandle character, bool isSimulated);
+
+    /// <summary>
+    /// SetCharacterSimulated を false にしたキャラクターを、1 ステップ（kFixedDeltaTime 秒）だけ動かす。FixedTick の中から呼ぶ
+    /// </summary>
+    void StepCharacter(CharacterHandle character);
+
+    /// <summary>
+    /// キャラクターを過去の状態に戻し、そこから動かし直す準備をする。EndCharacterReplay までの StepCharacter は、当たりの通知を出さない。
+    /// 他の Rigidbody やキャラクターは戻らず、今の位置のまま
+    /// </summary>
+    void BeginCharacterReplay(CharacterHandle character, const CharacterState& state);
+
+    /// <summary>
+    /// 動かし直しを終える。前に居た所との差は、見た目の位置で少しずつ詰める（離れすぎていれば、すぐに移る）
+    /// </summary>
+    void EndCharacterReplay(CharacterHandle character);
+
     //============================================================
     //ジョイント
     //============================================================
@@ -526,6 +556,11 @@ namespace Tako {
     bool IsBodySleeping(BodyHandle body) const;
 
     Vector3 GetCharacterVelocity(CharacterHandle character) const;
+
+    /// <summary>
+    /// 最後のステップの後の状態（BeginCharacterReplay で戻せる）。位置は、補間して書いた Actor の位置とは少しずれる
+    /// </summary>
+    CharacterState GetCharacterState(CharacterHandle character) const;
 
     /// <summary>
     /// 最後のステップで、立てる面（maxSlopeAngle より緩い面）の上に居たか

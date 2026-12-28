@@ -339,21 +339,34 @@ namespace Tako {
 
   Actor* BaseScene::Spawn(std::string_view typeOrPrefab)
   {
+    ActorIdMap ids{ { 0, NewActorId() } };
+    for (ActorId node : GetPrefabNodes(typeOrPrefab)) {
+      ids[node] = NewActorId();
+    }
+    Actor* root = SpawnWithIds(typeOrPrefab, ids);
+    if (!root) {
+      Logger::Log("BaseScene: \"%.*s\" is neither an Actor type nor a prefab\n", static_cast<int>(typeOrPrefab.size()), typeOrPrefab.data());
+    }
+    return root;
+  }
+
+  Actor* BaseScene::SpawnWithIds(std::string_view typeOrPrefab, const std::map<ActorId, ActorId>& ids)
+  {
     if (const TypeInfo* type = TypeRegistry::GetInstance()->Find(typeOrPrefab); type && type->IsChildOf(Actor::StaticType())) {
       if (std::unique_ptr<TObject> object = TypeRegistry::GetInstance()->Create(typeOrPrefab)) {
         std::unique_ptr<Actor> actor(static_cast<Actor*>(object.release()));
         actor->SetName(std::string(typeOrPrefab));
+        const auto id = ids.find(0);
+        actor->id_    = id != ids.end() ? id->second : 0;
         return AddPending(std::move(actor));
       }
     }
 
-    const std::vector<ActorId> nodes = GetPrefabNodes(typeOrPrefab);
-    ActorIdMap ids;
-    for (ActorId node : nodes) {
-      ids[node] = NewActorId();
-    }
     Actor* root = nullptr;
-    for (ActorId node : nodes) {
+    for (ActorId node : GetPrefabNodes(typeOrPrefab)) {
+      if (!ids.contains(node)) {
+        continue;
+      }
       nlohmann::json json = ResolvePrefabNode(typeOrPrefab, node, ids, nullptr);
       json["prefab"] = std::string(typeOrPrefab);
       json["node"]   = node;
@@ -364,9 +377,6 @@ namespace Tako {
         Actor* added = AddPending(std::move(actor));
         if (!root) { root = added; }
       }
-    }
-    if (!root) {
-      Logger::Log("BaseScene: \"%.*s\" is neither an Actor type nor a prefab\n", static_cast<int>(typeOrPrefab.size()), typeOrPrefab.data());
     }
     return root;
   }

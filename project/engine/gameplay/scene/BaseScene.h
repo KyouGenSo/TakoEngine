@@ -3,6 +3,7 @@
 
 #include <any>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -76,6 +77,13 @@ namespace Tako {
     /// </summary>
     /// <returns>作った Actor（プレハブなら根）。作れなければ nullptr</returns>
     Actor* Spawn(std::string_view typeOrPrefab);
+
+    /// <summary>
+    /// Spawn と同じ物を、決まった ID で作る（通信で、サーバーと同じ ID にする）
+    /// </summary>
+    /// <param name="ids">プレハブの中の番号 → 付ける ID。表に無い番号の Actor は作らない。Actor の型から作るときは、番号 0 の 1 件</param>
+    /// <returns>作った Actor（プレハブなら根）。作れなければ nullptr</returns>
+    Actor* SpawnWithIds(std::string_view typeOrPrefab, const std::map<ActorId, ActorId>& ids);
 
     /// <summary>
     /// SaveActorTree の内容から組を作る（複製・貼り付け）。ID は振り直し、組の中の親と ActorRef は新しい ID を指す。シーンに入るのは次のフレームの頭

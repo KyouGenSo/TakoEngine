@@ -1374,3 +1374,257 @@ void Hero::OnControllerColliderHit(const Tako::ControllerColliderHit& hit) {
     }
 }
 ```
+
+## Script/OnlineGame.h
+
+```cpp
+// Script/OnlineGame.h
+#pragma once
+#include "NetworkManager.h"
+#include "Script.h"
+
+#include <string>
+
+/// <summary>
+/// 部屋を開く・参加するキーと、プレイヤーを出す処理。シーンに 1 つ置く
+/// </summary>
+TCLASS()
+class OnlineGame : public Tako::Script {
+    GENERATED_BODY()
+
+public: //メンバー関数
+    void BeginPlay() override;
+
+    void Tick(float deltaTime) override;
+
+private: //非公開関数
+    void SpawnPlayer(Tako::ClientId client);
+
+private: //メンバー変数
+    TPROPERTY(Edit, Asset = "Prefab", Required)
+    std::string playerPrefab_;
+    TPROPERTY(Edit, Asset = "Scene", Tooltip = "接続が切れたときに戻るシーン")
+    std::string titleScene_;
+    TPROPERTY(Edit, Tooltip = "参加するホストの IP アドレス")
+    std::string address_ = "127.0.0.1";
+};
+```
+
+## Script/OnlineGame.cpp
+
+```cpp
+// Script/OnlineGame.cpp
+#include "OnlineGame.h"
+#include "Actor.h"
+#include "BaseScene.h"
+#include "Input.h"
+#include "Logger.h"
+#include "NetworkObjectComponent.h"
+#include "SceneManager.h"
+
+#include <any>
+
+void OnlineGame::BeginPlay() {
+    Tako::NetworkManager* network = Tako::NetworkManager::GetInstance();
+    // つながらなかった・切れたときに、クライアントに届く
+    Subscribe(Tako::NetworkManager::kDisconnectedEvent, [this](const std::any& reason) {
+        Tako::Logger::Log("%s\n", Tako::NetworkManager::ToString(std::any_cast<Tako::NetworkManager::DisconnectReason>(reason)));
+        Tako::SceneManager::GetInstance()->ChangeScene(titleScene_);
+    });
+    // プレイヤーを出すのは、サーバー（か、1 人で遊んでいる PC）だけ。クライアントには、出した物が届く
+    if (!network->HasAuthority()) {
+        return;
+    }
+    for (Tako::ClientId client : network->GetClientIds()) {
+        SpawnPlayer(client);
+    }
+    Subscribe(Tako::NetworkManager::kClientConnectedEvent, [this](const std::any& client) {
+        SpawnPlayer(std::any_cast<Tako::ClientId>(client));
+    });
+}
+
+void OnlineGame::Tick(float) {
+    const Tako::Input* input = Tako::Input::GetInstance();
+    if (input->TriggerKey(DIK_H)) {
+        Tako::NetworkManager::GetInstance()->StartHost();
+    }
+    if (input->TriggerKey(DIK_J)) {
+        Tako::NetworkManager::GetInstance()->StartClient(address_);
+    }
+}
+
+void OnlineGame::SpawnPlayer(Tako::ClientId client) {
+    if (Tako::Actor* player = GetOwner()->GetScene()->Spawn(playerPrefab_)) {
+        player->GetTransform().translate = { static_cast<float>(client) * 2.0f, 1.0f, 0.0f };
+        player->GetComponent<Tako::NetworkObjectComponent>()->SetOwnerClientId(client);
+    }
+}
+```
+
+## Script/OnlinePlayer.h
+
+```cpp
+// Script/OnlinePlayer.h
+#pragma once
+#include "Script.h"
+#include "Vector2.h"
+#include "Vector3.h"
+
+#include <cstdint>
+
+namespace Tako {
+    class CharacterControllerComponent;
+    class NetworkObjectComponent;
+}
+
+/// <summary>
+/// 1 ステップ分の操作
+/// </summary>
+TSTRUCT()
+struct OnlineInput {
+    GENERATED_STRUCT_BODY()
+
+    TPROPERTY(Edit)
+    Tako::Vector2 move{};
+    TPROPERTY(Edit)
+    bool jump = false;
+};
+
+/// <summary>
+/// RPC「Attack」の引数
+/// </summary>
+TSTRUCT()
+struct OnlineAttack {
+    GENERATED_STRUCT_BODY()
+
+    TPROPERTY(Edit)
+    Tako::Vector3 direction{};
+};
+
+/// <summary>
+/// 通信で一緒に遊ぶプレイヤー。WASD で歩き、Space で跳び、E で前を攻撃する
+/// </summary>
+TCLASS(Requires = "NetworkCharacterComponent")
+class OnlinePlayer : public Tako::Script {
+    GENERATED_BODY()
+
+public: //メンバー関数
+    void BeginPlay() override;
+
+    void Tick(float deltaTime) override;
+
+    void OnReplicated() override;
+
+    /// <summary>
+    /// 体力を減らす（サーバーだけで呼ぶ）
+    /// </summary>
+    void TakeDamage(int32_t damage);
+
+private: //非公開関数
+    OnlineInput ReadInput() const;
+
+    void Move(const OnlineInput& input);
+
+    void Attack(const OnlineAttack& attack);
+
+private: //メンバー変数
+    TPROPERTY(Edit, ClampMin = 0, Speed = 0.1)
+    float speed_ = 5.0f;
+    TPROPERTY(Edit, ClampMin = 0, Speed = 0.1)
+    float jumpSpeed_ = 6.0f;
+    TPROPERTY(Visible, Replicated)
+    int32_t hp_ = 100;
+
+    Tako::CharacterControllerComponent* controller_ = nullptr;
+    Tako::NetworkObjectComponent*       object_     = nullptr;
+};
+```
+
+## Script/OnlinePlayer.cpp
+
+```cpp
+// Script/OnlinePlayer.cpp
+#include "OnlinePlayer.h"
+#include "Actor.h"
+#include "CharacterControllerComponent.h"
+#include "Input.h"
+#include "Logger.h"
+#include "NetworkCharacterComponent.h"
+#include "NetworkObjectComponent.h"
+#include "PhysicsWorld.h"
+
+#include <algorithm>
+#include <cmath>
+
+void OnlinePlayer::BeginPlay() {
+    controller_ = GetOwner()->GetComponent<Tako::CharacterControllerComponent>();
+    object_     = GetOwner()->GetComponent<Tako::NetworkObjectComponent>();
+
+    GetOwner()->GetComponent<Tako::NetworkCharacterComponent>()->SetMovement<OnlineInput>(
+        [this] { return ReadInput(); },
+        [this](const OnlineInput& input, float) { Move(input); });
+
+    object_->RegisterRpc<OnlineAttack>(this, "Attack", [this](const OnlineAttack& attack, Tako::ClientId) { Attack(attack); });
+    object_->RegisterRpc(this, "PlayAttackEffect", [this](Tako::ClientId) { Tako::Logger::Log("%s attacked\n", GetOwner()->GetName().c_str()); });
+}
+
+void OnlinePlayer::Tick(float) {
+    // 自分のプレイヤーでなければ、キーを読まない
+    if (!object_->IsOwner()) {
+        return;
+    }
+    if (Tako::Input::GetInstance()->TriggerKey(DIK_E)) {
+        const float yaw = GetOwner()->GetTransform().rotate.y;
+        object_->SendRpc(Tako::RpcTarget::Server, "Attack", OnlineAttack{ { std::sin(yaw), 0.0f, std::cos(yaw) } });
+    }
+}
+
+// サーバーの値が、この PC に届いた
+void OnlinePlayer::OnReplicated() {
+    Tako::Logger::Log("%s hp %d\n", GetOwner()->GetName().c_str(), hp_);
+}
+
+void OnlinePlayer::TakeDamage(int32_t damage) {
+    hp_ = (std::max)(hp_ - damage, 0);
+}
+
+// 持ち主の PC で、物理のステップごとに呼ばれる
+OnlineInput OnlinePlayer::ReadInput() const {
+    const Tako::Input* keys = Tako::Input::GetInstance();
+    OnlineInput        input;
+    input.move.x = (keys->PushKey(DIK_D) ? 1.0f : 0.0f) - (keys->PushKey(DIK_A) ? 1.0f : 0.0f);
+    input.move.y = (keys->PushKey(DIK_W) ? 1.0f : 0.0f) - (keys->PushKey(DIK_S) ? 1.0f : 0.0f);
+    input.jump   = keys->PushKey(DIK_SPACE);
+    return input;
+}
+
+// 持ち主の PC とサーバーの両方で呼ばれる。同じ入力なら、同じ動きになるように書く
+void OnlinePlayer::Move(const OnlineInput& input) {
+    // 入力は相手の PC が書いた値なので、範囲を確かめる（確かめないと、大きい値を送って速く動ける）
+    const float x = std::clamp(input.move.x, -1.0f, 1.0f);
+    const float z = std::clamp(input.move.y, -1.0f, 1.0f);
+
+    Tako::Vector3 velocity = controller_->GetVelocity();
+    velocity.x = x * speed_;
+    velocity.z = z * speed_;
+    if (input.jump && controller_->IsGrounded()) {
+        velocity.y = jumpSpeed_;
+    }
+    controller_->SetVelocity(velocity);
+    if (x != 0.0f || z != 0.0f) {
+        GetOwner()->GetTransform().rotate.y = std::atan2(x, z);
+    }
+}
+
+// サーバーで呼ばれる。当たったかどうかは、サーバーが決める
+void OnlinePlayer::Attack(const OnlineAttack& attack) {
+    if (attack.direction.Length() <= 0.0f) {
+        return;
+    }
+    const auto hit = Tako::PhysicsWorld::GetInstance()->Raycast(GetOwner()->GetWorldPosition(), attack.direction, 2.0f);
+    if (auto* target = hit ? hit->actor->GetScript<OnlinePlayer>() : nullptr) {
+        target->TakeDamage(10);
+    }
+    object_->SendRpc(Tako::RpcTarget::ClientsAndHost, "PlayAttackEffect");
+}
+```

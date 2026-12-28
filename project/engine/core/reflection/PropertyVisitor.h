@@ -17,14 +17,15 @@
 namespace Tako {
 
   // PropertyMeta::flags。TPROPERTY の同じ名前の指定子から生成される
-  inline constexpr uint32_t kPropEdit      = 1u << 0;
-  inline constexpr uint32_t kPropVisible   = 1u << 1;
-  inline constexpr uint32_t kPropTransient = 1u << 2;
-  inline constexpr uint32_t kPropColor     = 1u << 3;
-  inline constexpr uint32_t kPropEnumAsInt = 1u << 4;
-  inline constexpr uint32_t kPropAngle     = 1u << 5;
-  inline constexpr uint32_t kPropRequired  = 1u << 6;
-  inline constexpr uint32_t kPropHDR       = 1u << 7;
+  inline constexpr uint32_t kPropEdit       = 1u << 0;
+  inline constexpr uint32_t kPropVisible    = 1u << 1;
+  inline constexpr uint32_t kPropTransient  = 1u << 2;
+  inline constexpr uint32_t kPropColor      = 1u << 3;
+  inline constexpr uint32_t kPropEnumAsInt  = 1u << 4;
+  inline constexpr uint32_t kPropAngle      = 1u << 5;
+  inline constexpr uint32_t kPropRequired   = 1u << 6;
+  inline constexpr uint32_t kPropHDR        = 1u << 7;
+  inline constexpr uint32_t kPropReplicated = 1u << 8;
 
   /// <summary>
   /// TENUM の列挙子 1 つ

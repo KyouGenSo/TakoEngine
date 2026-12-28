@@ -6,6 +6,7 @@
 #include "TextureManager.h"
 #include "Renderer.h"
 #include "Input.h"
+#include "NetworkManager.h"
 #include "PhysicsWorld.h"
 #include "PostEffectManager.h"
 #include "RenderPipeline.h"
@@ -335,6 +336,7 @@ namespace Tako {
     engineSettings_.Draw();
     if (WindowFlag(Window::InputDebug)) DrawInputDebug();
     if (WindowFlag(Window::CollisionDebug)) DrawCollisionDebug();
+    if (WindowFlag(Window::Network)) DrawNetwork();
     isPreviewInputCaptured_ |= particleEditor_.Draw();
     isPreviewInputCaptured_ |= primitiveEditor_.Draw();
     uiLayoutEditor_.Draw();
@@ -558,6 +560,7 @@ namespace Tako {
         ImGui::SeparatorText("Debug Windows");
         ImGui::MenuItem(WindowTitle::kInputDebug, nullptr, &WindowFlag(Window::InputDebug));
         ImGui::MenuItem(WindowTitle::kCollisionDebug, nullptr, &WindowFlag(Window::CollisionDebug));
+        ImGui::MenuItem(WindowTitle::kNetwork, nullptr, &WindowFlag(Window::Network));
         ImGui::SeparatorText("Layout");
         if (ImGui::MenuItem(ICON_FA_TABLE_COLUMNS "  Show Main Windows", "F10")) {
           for (Window window : kMainWindows) {
@@ -1287,6 +1290,107 @@ namespace Tako {
       UI::Value("Step Time", "%.3f ms", frame.stepMs);
       UI::Value("Callbacks", "%u", frame.callbackCount);
       UI::Value("Callback Time", "%.3f ms", frame.callbackMs);
+    }
+
+    ImGui::End();
+  }
+
+  void DebugUIManager::DrawNetwork() {
+    ImGui::SetNextWindowSize(ImVec2(420.0f, 380.0f), ImGuiCond_FirstUseEver);
+    ImGui::Begin(WindowTitle::kNetwork, &WindowFlag(Window::Network));
+
+    NetworkManager*                  network = NetworkManager::GetInstance();
+    static constexpr std::array      kModeNames{ "Offline", "Server", "Host", "Client" };
+    const NetworkManager::Mode       mode    = network->GetMode();
+    const NetworkManager::DisconnectReason reason = network->GetLastDisconnectReason();
+    UI::Value("Mode", "%s", kModeNames[static_cast<size_t>(mode)]);
+
+    if (network->IsOffline()) {
+      if (reason != NetworkManager::DisconnectReason::None) {
+        ImGui::TextColored(GetEditorColors().warning, "%s", NetworkManager::ToString(reason));
+      }
+      static char address[256] = "127.0.0.1";
+      static int  port         = NetworkManager::kDefaultPort;
+      int         maxPlayers   = static_cast<int>(network->GetMaxPlayers());
+      UI::InputText("Address", address, sizeof(address));
+      UI::InputInt("Port", &port);
+      port = std::clamp(port, 1, 65535);
+      if (UI::InputInt("Max Players", &maxPlayers)) {
+        network->SetMaxPlayers(static_cast<uint32_t>((std::max)(maxPlayers, 1)));
+      }
+
+      const bool isPlaying = SceneManager::GetInstance()->IsPlaying();
+      ImGui::BeginDisabled(!isPlaying);
+      if (ImGui::Button("Start Host")) {
+        network->StartHost(static_cast<uint16_t>(port));
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Start Server")) {
+        network->StartServer(static_cast<uint16_t>(port));
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Join")) {
+        network->StartClient(address, static_cast<uint16_t>(port));
+      }
+      ImGui::EndDisabled();
+      if (!isPlaying) {
+        ImGui::TextDisabled("Available in Play");
+      }
+    }
+    else {
+      const NetworkManager::Traffic traffic = network->GetTraffic();
+      if (mode == NetworkManager::Mode::Client && !network->IsConnected()) {
+        UI::Value("Client ID", "%s", "Connecting...");
+      }
+      else {
+        UI::Value("Client ID", "%u", network->GetLocalClientId());
+      }
+      if (const std::string roomCode = network->GetRoomCode(); !roomCode.empty()) {
+        UI::Value("Room Code", "%s", roomCode.c_str());
+      }
+      UI::Value("Objects", "%zu", network->GetObjectCount());
+      UI::Value("Sent", "%.1f KB/s", static_cast<float>(traffic.sentBytes) / 1024.0f);
+      UI::Value("Received", "%.1f KB/s", static_cast<float>(traffic.receivedBytes) / 1024.0f);
+      if (ImGui::Button("Shutdown")) {
+        network->Shutdown();
+      }
+    }
+
+    if (!network->IsOffline() && ImGui::CollapsingHeader("Connections", ImGuiTreeNodeFlags_DefaultOpen)) {
+      constexpr int kColumnCount = 4;
+      if (ImGui::BeginTable("##Connections", kColumnCount, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+        ImGui::TableSetupColumn("Client ID");
+        ImGui::TableSetupColumn("Round Trip");
+        ImGui::TableSetupColumn("Scene");
+        ImGui::TableSetupColumn("##Disconnect");
+        ImGui::TableHeadersRow();
+        for (const NetworkManager::ClientInfo& connection : network->GetConnections()) {
+          ImGui::PushID(static_cast<int>(connection.id));
+          ImGui::TableNextColumn();
+          ImGui::Text("%u", connection.id);
+          ImGui::TableNextColumn();
+          ImGui::Text("%.0f ms", connection.roundTripMs);
+          ImGui::TableNextColumn();
+          ImGui::TextUnformatted(connection.isSceneLoaded ? "Ready" : "Loading");
+          ImGui::TableNextColumn();
+          if (network->IsServer() && ImGui::SmallButton("Disconnect")) {
+            network->DisconnectClient(connection.id);
+          }
+          ImGui::PopID();
+        }
+        ImGui::EndTable();
+      }
+    }
+
+    if (ImGui::CollapsingHeader("Simulated Conditions", ImGuiTreeNodeFlags_DefaultOpen)) {
+      float latencyMs   = network->GetSimulatedLatencyMs();
+      float lossPercent = network->GetSimulatedLossRate() * 100.0f;
+      bool  isChanged   = UI::SliderFloat("Latency", &latencyMs, 0.0f, 500.0f, "%.0f ms");
+      ImGui::SetItemTooltip("Delays everything this PC receives. The round trip is the sum of both PCs");
+      isChanged |= UI::SliderFloat("Packet Loss", &lossPercent, 0.0f, 50.0f, "%.0f %%");
+      if (isChanged) {
+        network->SetSimulatedConditions(latencyMs, lossPercent * 0.01f);
+      }
     }
 
     ImGui::End();

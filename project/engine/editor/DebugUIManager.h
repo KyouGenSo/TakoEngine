@@ -62,6 +62,7 @@ namespace Tako {
       EngineSettings,
       InputDebug,
       CollisionDebug,
+      Network,
       PostEffect,
       ParticleEditor,
       PrimitiveEditor,
@@ -324,6 +325,11 @@ namespace Tako {
     /// コリジョンデバッグウィンドウを描画
     /// </summary>
     void DrawCollisionDebug();
+
+    /// <summary>
+    /// 通信の開始と、つながっている相手・通信量・悪い回線の再現のウィンドウを描画
+    /// </summary>
+    void DrawNetwork();
 
     /// <summary>
     /// エンジン情報とショートカット一覧のウィンドウを描画

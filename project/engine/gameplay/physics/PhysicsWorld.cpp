@@ -72,6 +72,9 @@ namespace Tako {
     constexpr JPH::uint kTempAllocatorBytes = 10 * 1024 * 1024;  ///< 1 ステップの作業用。足りない分は malloc に回る
     constexpr float     kMinShapeSize       = 0.001f;            ///< 大きさ 0 の形は Jolt が扱えないので、ここまで切り上げる
     constexpr float     kMinMass            = 0.001f;            ///< 質量 0 の Dynamic は Jolt が扱えないので、ここまで切り上げる
+    constexpr float     kCorrectionDecay    = 0.85f;             ///< 動かし直したキャラクターの見た目のずれを、1 ステップごとに縮める倍率
+    constexpr float     kMinCorrection      = 0.001f;            ///< これより小さいずれは 0 にする（m）
+    constexpr float     kMaxCorrection      = 2.0f;              ///< これより大きいずれは詰めずに、すぐ移る（m）
     constexpr float     kWakeMargin         = 0.1f;              ///< 世界から出すボディの周りを起こすときに、囲む箱を広げる幅。触れている物どうしの箱は、接触の許容の分だけ離れている事がある
 
     // lockedAxes のビットは、Jolt の「動ける軸」のビットと同じ並び
@@ -380,6 +383,13 @@ namespace Tako {
       Vector3 previousPosition{};
       Vector3 currentPosition{};
       bool    needsWriteBack = false;
+
+      //Step ではなく StepCharacter で動かすとき
+      bool    isSimulated = true;   ///< true なら Step で動く
+      bool    hasStepped  = false;  ///< 最後の Step の後に、StepCharacter で動いた
+      bool    isReplaying = false;
+      Vector3 replayOrigin{};       ///< 動かし直す前の currentPosition
+      Vector3 visualOffset{};       ///< Actor に書く位置に足す、動かし直しで飛んだ分
     };
 
     /// <summary>
@@ -707,9 +717,14 @@ namespace Tako {
     void SyncCharacter(CharacterRecord& record, bool isForced);
 
     /// <summary>
-    /// 全部のキャラクターを 1 ステップ動かす（重力を足し、壁と床に沿わせ、段差を越える）
+    /// 1 人を 1 ステップ動かす（重力を足し、壁と床に沿わせ、段差を越える）
     /// </summary>
     /// <param name="collisionMasks">層の当たり表（添字 = 層 A、ビット b = 層 B と当たる）</param>
+    void StepCharacter(CharacterRecord& record, const std::array<uint32_t, kMaxLayers>& collisionMasks);
+
+    /// <summary>
+    /// 全部のキャラクターを 1 ステップ動かす
+    /// </summary>
     void StepCharacters(const std::array<uint32_t, kMaxLayers>& collisionMasks);
 
     /// <summary>
@@ -1051,77 +1066,91 @@ namespace Tako {
     record.character->SetPosition(ToJolt(pose.position));
     record.lastTranslate    = actor.GetTransform().translate;
     record.previousPosition = record.currentPosition = pose.position;
+    record.visualOffset     = {};
     record.needsWriteBack   = false;
+  }
+
+  void PhysicsWorld::Impl::StepCharacter(CharacterRecord& record, const std::array<uint32_t, kMaxLayers>& collisionMasks)
+  {
+    JPH::CharacterVirtual&   character = *record.character;
+    const CharacterSettings& settings  = record.settings;
+    const JPH::Vec3          gravity   = system.GetGravity() * settings.gravityScale;
+    // 立っている間は、落ちる速さを溜めない
+    JPH::Vec3 velocity = character.GetLinearVelocity();
+    if (character.GetGroundState() == JPH::CharacterBase::EGroundState::OnGround && velocity.GetY() < 0.0f) {
+      velocity.SetY(0.0f);
+    }
+    // 床に付いていく：何かの上に居る間は、その床の速度を足して動かす（控える速度には入れない）。床から離れたステップで、それまでの床の速度を 1 回だけ渡す
+    JPH::Vec3 groundVelocity = JPH::Vec3::sZero();
+    if (settings.ridesGround) {
+      if (character.IsSupported()) {
+        character.UpdateGroundVelocity();
+        groundVelocity = character.GetGroundVelocity();
+      } else {
+        velocity += ToJolt(record.groundVelocity);
+      }
+      record.groundVelocity = ToEngine(groundVelocity);
+    }
+    velocity += gravity * kFixedDeltaTime;
+    const JPH::Vec3 movement = velocity + groundVelocity;
+    character.SetLinearVelocity(movement);
+
+    // 段差の高さは、登るときと、下りで床から離れないよう吸い付くときの両方に使う
+    JPH::CharacterVirtual::ExtendedUpdateSettings update;
+    update.mWalkStairsStepUp     = JPH::Vec3(0.0f, (std::max)(settings.stepHeight, 0.0f), 0.0f);
+    update.mStickToFloorStepDown = -update.mWalkStairsStepUp;
+    const LayerMaskFilter  layerFilter(collisionMasks[(std::min)(settings.layer, static_cast<uint32_t>(kMaxLayers - 1))]);
+    const OtherActorFilter bodyFilter(settings.actor, ignoredPairs);
+    character.ExtendedUpdate(kFixedDeltaTime, gravity, update, {}, layerFilter, bodyFilter, {}, tempAllocator);
+
+    // 触れている実体を控える（Trigger は除く）。向きは、このステップで動こうとした向き。動かし直しの分は、もう配ってある
+    if (settings.owner && !record.isReplaying) {
+      const Vector3 moveDirection = ToEngine(movement.NormalizedOr(JPH::Vec3::sZero()));
+      for (const JPH::CharacterContact& contact : character.GetActiveContacts()) {
+        if (!contact.mHadCollision || contact.mWasDiscarded || contact.mIsSensorB) {
+          continue;
+        }
+        const JPH::BodyLockRead lock(system.GetBodyLockInterface(), contact.mBodyB);
+        if (!lock.Succeeded()) {
+          continue;
+        }
+        auto* other = reinterpret_cast<Component*>(lock.GetBody().GetShape()->GetSubShapeUserData(contact.mSubShapeIDB));
+        if (other) {
+          controllerHits.push_back({ settings.owner, other, ToEngine(contact.mPosition), ToEngine(contact.mSurfaceNormal), moveDirection });
+        }
+      }
+    }
+
+    const Vector3 position = ToEngine(character.GetPosition());
+    // 上へ動こうとして半分も進めなかったら、天井に当たっている。上向きの速さを捨てる（捨てないと、落ち始めるまで天井に張り付く）
+    if (movement.GetY() > 0.0f && position.y - record.currentPosition.y < movement.GetY() * kFixedDeltaTime * 0.5f) {
+      velocity.SetY((std::min)(velocity.GetY(), 0.0f));
+    }
+    // 控える速度には、床の分を入れない
+    character.SetLinearVelocity(velocity);
+    record.currentPosition = position;
+    record.needsWriteBack  = true;
   }
 
   void PhysicsWorld::Impl::StepCharacters(const std::array<uint32_t, kMaxLayers>& collisionMasks)
   {
-    const JPH::Vec3 worldGravity = system.GetGravity();
     for (auto& [handle, record] : characters) {
       if (!record.isInWorld) {
         continue;
       }
+      record.visualOffset *= kCorrectionDecay;
+      if (record.visualOffset.Length() < kMinCorrection) {
+        record.visualOffset = {};
+      }
+      // StepCharacter で動いた分は、もう終わっている
+      if (std::exchange(record.hasStepped, false)) {
+        continue;
+      }
       SyncCharacter(record, false);
       record.previousPosition = record.currentPosition;
-
-      JPH::CharacterVirtual&   character = *record.character;
-      const CharacterSettings& settings  = record.settings;
-      const JPH::Vec3          gravity   = worldGravity * settings.gravityScale;
-      // 立っている間は、落ちる速さを溜めない
-      JPH::Vec3 velocity = character.GetLinearVelocity();
-      if (character.GetGroundState() == JPH::CharacterBase::EGroundState::OnGround && velocity.GetY() < 0.0f) {
-        velocity.SetY(0.0f);
+      if (record.isSimulated) {
+        StepCharacter(record, collisionMasks);
       }
-      // 床に付いていく：何かの上に居る間は、その床の速度を足して動かす（控える速度には入れない）。床から離れたステップで、それまでの床の速度を 1 回だけ渡す
-      JPH::Vec3 groundVelocity = JPH::Vec3::sZero();
-      if (settings.ridesGround) {
-        if (character.IsSupported()) {
-          character.UpdateGroundVelocity();
-          groundVelocity = character.GetGroundVelocity();
-        } else {
-          velocity += ToJolt(record.groundVelocity);
-        }
-        record.groundVelocity = ToEngine(groundVelocity);
-      }
-      velocity += gravity * kFixedDeltaTime;
-      const JPH::Vec3 movement = velocity + groundVelocity;
-      character.SetLinearVelocity(movement);
-
-      // 段差の高さは、登るときと、下りで床から離れないよう吸い付くときの両方に使う
-      JPH::CharacterVirtual::ExtendedUpdateSettings update;
-      update.mWalkStairsStepUp     = JPH::Vec3(0.0f, (std::max)(settings.stepHeight, 0.0f), 0.0f);
-      update.mStickToFloorStepDown = -update.mWalkStairsStepUp;
-      const LayerMaskFilter  layerFilter(collisionMasks[(std::min)(settings.layer, static_cast<uint32_t>(kMaxLayers - 1))]);
-      const OtherActorFilter bodyFilter(settings.actor, ignoredPairs);
-      character.ExtendedUpdate(kFixedDeltaTime, gravity, update, {}, layerFilter, bodyFilter, {}, tempAllocator);
-
-      // 触れている実体を控える（Trigger は除く）。向きは、このステップで動こうとした向き
-      if (settings.owner) {
-        const Vector3 moveDirection = ToEngine(movement.NormalizedOr(JPH::Vec3::sZero()));
-        for (const JPH::CharacterContact& contact : character.GetActiveContacts()) {
-          if (!contact.mHadCollision || contact.mWasDiscarded || contact.mIsSensorB) {
-            continue;
-          }
-          const JPH::BodyLockRead lock(system.GetBodyLockInterface(), contact.mBodyB);
-          if (!lock.Succeeded()) {
-            continue;
-          }
-          auto* other = reinterpret_cast<Component*>(lock.GetBody().GetShape()->GetSubShapeUserData(contact.mSubShapeIDB));
-          if (other) {
-            controllerHits.push_back({ settings.owner, other, ToEngine(contact.mPosition), ToEngine(contact.mSurfaceNormal), moveDirection });
-          }
-        }
-      }
-
-      const Vector3 position = ToEngine(character.GetPosition());
-      // 上へ動こうとして半分も進めなかったら、天井に当たっている。上向きの速さを捨てる（捨てないと、落ち始めるまで天井に張り付く）
-      if (movement.GetY() > 0.0f && position.y - record.currentPosition.y < movement.GetY() * kFixedDeltaTime * 0.5f) {
-        velocity.SetY((std::min)(velocity.GetY(), 0.0f));
-      }
-      // 控える速度には、床の分を入れない
-      character.SetLinearVelocity(velocity);
-      record.currentPosition = position;
-      record.needsWriteBack  = true;
     }
   }
 
@@ -1449,9 +1478,9 @@ namespace Tako {
         continue;
       }
       Actor& actor = *record.settings.actor;
-      actor.SetWorldPosition(record.previousPosition + (record.currentPosition - record.previousPosition) * alpha);
+      actor.SetWorldPosition(record.previousPosition + (record.currentPosition - record.previousPosition) * alpha + record.visualOffset);
       record.lastTranslate  = actor.GetTransform().translate;
-      record.needsWriteBack = !HasSameBits(record.previousPosition, record.currentPosition);
+      record.needsWriteBack = !HasSameBits(record.previousPosition, record.currentPosition) || record.visualOffset != Vector3{};
     }
 
     impl_->DispatchPendingExits(frameStats_);
@@ -1801,6 +1830,69 @@ namespace Tako {
     record.character->SetInnerBodyShape(shape);
     record.settings = resized;
     return true;
+  }
+
+  void PhysicsWorld::SetCharacterSimulated(CharacterHandle character, bool isSimulated)
+  {
+    if (const auto found = impl_->characters.find(character); found != impl_->characters.end()) {
+      found->second.isSimulated = isSimulated;
+    }
+  }
+
+  void PhysicsWorld::StepCharacter(CharacterHandle character)
+  {
+    const auto found = impl_->characters.find(character);
+    if (found == impl_->characters.end() || !found->second.isInWorld) {
+      return;
+    }
+    CharacterRecord& record = found->second;
+    if (!record.isReplaying) {
+      impl_->SyncCharacter(record, false);
+      // 1 つの Step の前に何回動いても、見た目は、その全部を 1 ステップの間に進む
+      if (!record.hasStepped) {
+        record.previousPosition = record.currentPosition;
+      }
+      record.hasStepped = true;
+    }
+    impl_->StepCharacter(record, collisionMask_);
+  }
+
+  void PhysicsWorld::BeginCharacterReplay(CharacterHandle character, const CharacterState& state)
+  {
+    const auto found = impl_->characters.find(character);
+    if (found == impl_->characters.end()) {
+      return;
+    }
+    CharacterRecord& record = found->second;
+    record.isReplaying     = true;
+    record.replayOrigin    = record.currentPosition;
+    record.currentPosition = state.position;
+    record.groundVelocity  = state.groundVelocity;
+    record.character->SetPosition(ToJolt(state.position));
+    record.character->SetLinearVelocity(ToJolt(state.velocity));
+    // 戻した位置で、立っているかを調べ直す（次のステップの動きが変わる）
+    const LayerMaskFilter  layerFilter(collisionMask_[(std::min)(record.settings.layer, static_cast<uint32_t>(kMaxLayers - 1))]);
+    const OtherActorFilter bodyFilter(record.settings.actor, impl_->ignoredPairs);
+    record.character->RefreshContacts({}, layerFilter, bodyFilter, {}, impl_->tempAllocator);
+  }
+
+  void PhysicsWorld::EndCharacterReplay(CharacterHandle character)
+  {
+    const auto found = impl_->characters.find(character);
+    if (found == impl_->characters.end() || !found->second.isReplaying) {
+      return;
+    }
+    CharacterRecord& record = found->second;
+    const Vector3    moved  = record.currentPosition - record.replayOrigin;
+    record.isReplaying    = false;
+    record.needsWriteBack = true;
+    if (moved.Length() > kMaxCorrection) {
+      record.visualOffset     = {};
+      record.previousPosition = record.currentPosition;
+    } else {
+      record.visualOffset     -= moved;
+      record.previousPosition += moved;
+    }
   }
 
   PhysicsWorld::JointHandle PhysicsWorld::CreateJoint(const JointSettings& settings)
@@ -2153,6 +2245,16 @@ namespace Tako {
   {
     const auto found = impl_->characters.find(character);
     return found == impl_->characters.end() ? Vector3{} : ToEngine(found->second.character->GetLinearVelocity());
+  }
+
+  PhysicsWorld::CharacterState PhysicsWorld::GetCharacterState(CharacterHandle character) const
+  {
+    const auto found = impl_->characters.find(character);
+    if (found == impl_->characters.end()) {
+      return {};
+    }
+    const CharacterRecord& record = found->second;
+    return { record.currentPosition, ToEngine(record.character->GetLinearVelocity()), record.groundVelocity };
   }
 
   bool PhysicsWorld::IsCharacterGrounded(CharacterHandle character) const

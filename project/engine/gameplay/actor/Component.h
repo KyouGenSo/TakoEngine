@@ -131,6 +131,11 @@ namespace Tako {
     /// <param name="breakForce">外れたときに、つないだ点に掛かっていた力（N）</param>
     virtual void OnJointBreak([[maybe_unused]] float breakForce) {}
 
+    /// <summary>
+    /// サーバーで変わった TPROPERTY(Replicated) の値が、この PC に届いて入った後に呼ばれる（サーバーでは呼ばれない）。BeginPlay より前に届いた分は、最初の Tick の頃に 1 回
+    /// </summary>
+    virtual void OnReplicated() {}
+
 #ifdef TAKO_EDITOR
     /// <summary>
     /// エディタで Actor（か、その親）を選んでいる間、デバッグビューを描くたびに呼ばれる。当たりの形のように、目に見えない物を LineRenderer の線で描く

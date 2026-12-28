@@ -93,6 +93,12 @@ namespace Tako {
     return true;
   }
 
+  void CharacterControllerComponent::SetSimulated(bool isSimulated)
+  {
+    isSimulated_ = isSimulated;
+    PhysicsWorld::GetInstance()->SetCharacterSimulated(character_, isSimulated);
+  }
+
   Vector3 CharacterControllerComponent::GetVelocity() const
   {
     return PhysicsWorld::GetInstance()->GetCharacterVelocity(character_);
@@ -136,6 +142,7 @@ namespace Tako {
 
     PhysicsWorld* physics = PhysicsWorld::GetInstance();
     character_ = physics->CreateCharacter(settings);
+    physics->SetCharacterSimulated(character_, isSimulated_);
     if (!GetOwner()->IsActiveInHierarchy()) {
       physics->SetCharacterEnabled(character_, false);
     }

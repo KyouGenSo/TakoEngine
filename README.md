@@ -111,6 +111,7 @@ Run `UpdateEngine.bat` again to update to the latest release (`UpdateEngine.bat 
 | [DirectXTex](https://github.com/microsoft/DirectXTex) | Texture loading | MIT |
 | [miniaudio](https://github.com/mackron/miniaudio) | Audio | Public Domain / MIT-0 |
 | [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | Physics | MIT |
+| [ENet](https://github.com/lsalzman/enet) | Networking (multiplayer) | MIT |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON | MIT |
 | [IconFontCppHeaders](https://github.com/juliettef/IconFontCppHeaders) | Editor icons | zlib |
 

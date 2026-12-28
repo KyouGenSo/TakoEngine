@@ -1195,6 +1195,62 @@ namespace Tako {
     }
 
     /// <summary>
+    /// キャラクターのやり直し：途中の状態に戻して同じ速度で動かし直すと、同じ所に着く。SetSimulated(false) の間は、StepCharacter だけで動く
+    /// </summary>
+    void CheckCharacterReplay()
+    {
+      PhysicsWorld* physics = PhysicsWorld::GetInstance();
+      if (!physics->CanCollide(ColliderComponent::kActorLayer, ColliderComponent::kActorLayer)) {
+        return;
+      }
+      constexpr int kStepCount  = 60;
+      constexpr int kReplayFrom = 20;
+
+      BaseScene scene;
+      scene.BeginPlay();
+      const ColliderProbe floor             = SpawnSolid(scene, { 0.0f, -0.5f, 0.0f }, ColliderComponent::Shape::Box);
+      floor.actor->GetTransform().scale     = { 1000.0f, 1.0f, 1000.0f };
+      const Probe                   walker     = SpawnProbe(scene, { 0.0f, 1.5f, 0.0f });
+      CharacterControllerComponent* controller = walker.actor->AddComponent<CharacterControllerComponent>();
+      controller->SetSimulated(false);
+      scene.UpdateAlways();
+      const PhysicsWorld::CharacterHandle character = controller->GetCharacter();
+
+      RunFrames(scene, 30);
+      assert(IsNear(physics->GetCharacterState(character).position, { 0.0f, 1.5f, 0.0f }));
+
+      // 落ちて、着地して、曲がりながら歩く
+      const auto step = [&](int index) {
+        const float angle = static_cast<float>(index) * 0.05f;
+        controller->SetVelocity({ std::cos(angle) * 3.0f, controller->GetVelocity().y, std::sin(angle) * 3.0f });
+        physics->StepCharacter(character);
+      };
+      PhysicsWorld::CharacterState middle;
+      for (int i = 0; i < kStepCount; ++i) {
+        if (i == kReplayFrom) {
+          middle = physics->GetCharacterState(character);
+        }
+        step(i);
+      }
+      const Vector3 end = physics->GetCharacterState(character).position;
+      assert(end.Length() > 1.0f && !IsNear(end, middle.position));
+
+      walker.recorder->hits.clear();
+      physics->BeginCharacterReplay(character, middle);
+      for (int i = kReplayFrom; i < kStepCount; ++i) {
+        step(i);
+      }
+      physics->EndCharacterReplay(character);
+      assert(IsNear(physics->GetCharacterState(character).position, end));
+      physics->BeginFrame();
+      physics->EndFrame(0.0f);
+      assert(walker.recorder->hits.empty());
+
+      scene.Shutdown();
+      assert(physics->GetBodyCount() == 0);
+    }
+
+    /// <summary>
     /// Character Controller の Mass：中心を蝶番で留めた Dynamic の板の端に立つと、重さの分だけ板が傾く。0 なら傾かない
     /// </summary>
     void CheckCharacterMass()
@@ -1403,6 +1459,7 @@ namespace Tako {
     CheckJoints();
     CheckJointFeatures();
     CheckCharacterController();
+    CheckCharacterReplay();
     CheckCharacterMass();
     CheckCharacterGround();
 #ifdef TAKO_EDITOR

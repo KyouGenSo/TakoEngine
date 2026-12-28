@@ -13,6 +13,9 @@
     <Filter Include="core\math">
       <UniqueIdentifier>{8b96acba-4726-48ad-bb4e-b8c3c4966dce}</UniqueIdentifier>
     </Filter>
+    <Filter Include="core\network">
+      <UniqueIdentifier>{9e9dff6c-5592-4bae-8b7d-1197cde7efad}</UniqueIdentifier>
+    </Filter>
     <Filter Include="core\reflection">
       <UniqueIdentifier>{74b4fc60-d284-4673-a91a-7be919bef95b}</UniqueIdentifier>
     </Filter>
@@ -33,6 +36,12 @@
     </Filter>
     <Filter Include="editor\UI">
       <UniqueIdentifier>{e2288618-4598-4682-86f8-11d1aabfcfa4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="externals">
+      <UniqueIdentifier>{23d38729-c437-4274-a17e-76c179ebecd8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="externals\enet">
+      <UniqueIdentifier>{505c639d-8c17-4daa-b69c-cef26852c156}</UniqueIdentifier>
     </Filter>
     <Filter Include="gameplay">
       <UniqueIdentifier>{1801e271-3d53-47b2-89a1-e053a246aaed}</UniqueIdentifier>
@@ -63,6 +72,9 @@
     </Filter>
     <Filter Include="gameplay\component">
       <UniqueIdentifier>{37066a03-2a95-4e1f-b6f7-72979e646f7d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="gameplay\network">
+      <UniqueIdentifier>{af78e5c5-959c-443d-857e-4ae854d2776e}</UniqueIdentifier>
     </Filter>
     <Filter Include="gameplay\physics">
       <UniqueIdentifier>{40e656da-02b2-417b-aa69-75e9e2401877}</UniqueIdentifier>
@@ -188,6 +200,51 @@
     </ClCompile>
     <ClCompile Include="engine\gameplay\physics\PhysicsWorld.cpp">
       <Filter>gameplay\physics</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\core\network\EnetTransport.cpp">
+      <Filter>core\network</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\core\reflection\BinaryPropertyVisitor.cpp">
+      <Filter>core\reflection</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\gameplay\network\NetworkCharacterComponent.cpp">
+      <Filter>gameplay\network</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\gameplay\network\NetworkManager.cpp">
+      <Filter>gameplay\network</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\gameplay\network\NetworkObjectComponent.cpp">
+      <Filter>gameplay\network</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\gameplay\network\NetworkSelfTest.cpp">
+      <Filter>gameplay\network</Filter>
+    </ClCompile>
+    <ClCompile Include="engine\gameplay\network\NetworkTransformComponent.cpp">
+      <Filter>gameplay\network</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\callbacks.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\compress.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\host.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\list.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\packet.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\peer.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\protocol.c">
+      <Filter>externals\enet</Filter>
+    </ClCompile>
+    <ClCompile Include="externals\enet\win32.c">
+      <Filter>externals\enet</Filter>
     </ClCompile>
     <ClCompile Include="engine\gameplay\component\UILayoutComponent.cpp">
       <Filter>gameplay\component</Filter>
@@ -634,6 +691,36 @@
     </ClInclude>
     <ClInclude Include="engine\gameplay\physics\PhysicsWorld.h">
       <Filter>gameplay\physics</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\core\network\ByteStream.h">
+      <Filter>core\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\core\network\EnetTransport.h">
+      <Filter>core\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\core\network\MessageStream.h">
+      <Filter>core\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\core\network\NetworkTransport.h">
+      <Filter>core\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\core\reflection\BinaryPropertyVisitor.h">
+      <Filter>core\reflection</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\network\NetworkCharacterComponent.h">
+      <Filter>gameplay\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\network\NetworkManager.h">
+      <Filter>gameplay\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\network\NetworkObjectComponent.h">
+      <Filter>gameplay\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\network\NetworkSelfTest.h">
+      <Filter>gameplay\network</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\gameplay\network\NetworkTransformComponent.h">
+      <Filter>gameplay\network</Filter>
     </ClInclude>
     <ClInclude Include="engine\gameplay\actor\ActorRef.h">
       <Filter>gameplay\actor</Filter>

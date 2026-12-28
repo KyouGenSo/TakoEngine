@@ -111,6 +111,7 @@ Windows 向けの DirectX 12 のゲームエンジン。エディタ（TakoEdito
 | [DirectXTex](https://github.com/microsoft/DirectXTex) | テクスチャの読み込み | MIT |
 | [miniaudio](https://github.com/mackron/miniaudio) | 音 | Public Domain / MIT-0 |
 | [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | 物理 | MIT |
+| [ENet](https://github.com/lsalzman/enet) | 通信（マルチプレイ） | MIT |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON | MIT |
 | [IconFontCppHeaders](https://github.com/juliettef/IconFontCppHeaders) | エディタのアイコン | zlib |
 

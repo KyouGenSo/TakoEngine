@@ -54,6 +54,7 @@
       $(TakoEngineSrc)core\base;
       $(TakoEngineSrc)core\io;
       $(TakoEngineSrc)core\math;
+      $(TakoEngineSrc)core\network;
       $(TakoEngineSrc)core\reflection;
       $(TakoEngineSrc)core\time;
       $(TakoEngineSrc)core\utility;
@@ -83,6 +84,7 @@
       $(TakoEngineSrc)gameplay\ai\BehaviorTree\Nodes;
       $(TakoEngineSrc)gameplay\audio;
       $(TakoEngineSrc)gameplay\component;
+      $(TakoEngineSrc)gameplay\network;
       $(TakoEngineSrc)gameplay\physics;
       $(TakoEngineSrc)gameplay\scene;
       $(TakoEngineSrc)gameplay\scene\transition;

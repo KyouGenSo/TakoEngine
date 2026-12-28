@@ -63,6 +63,7 @@ namespace Tako {
       { Window::BehaviorTreeEditor,    "Behavior Tree Editor" },
       { Window::InputDebug,            "Input Debug" },
       { Window::CollisionDebug,        "Collision Debug" },
+      { Window::Network,               "Network" },
     };
 
     // %APPDATA%/TakoEngine/EditorSettings.json。ユーザー単位で複数プロジェクトから共有する。取得できなければ空

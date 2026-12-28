@@ -5,6 +5,7 @@
 #include "ScaleTransition.h"
 #include "FrameTimer.h"
 #include "Logger.h"
+#include "NetworkManager.h"
 
 #include <json.hpp>
 
@@ -36,6 +37,7 @@ namespace Tako {
       isPlaying_     = true;
       scene_->BeginPlay();
     } else if (request == PlayRequest::Stop && CanStop()) {
+      NetworkManager::GetInstance()->Shutdown();
       isPlaying_ = false;
       // 起動から Play していた（Play 前の中身が無い）ならファイルから作り直す
       const std::string sceneName = playSceneName_.empty() ? currentSceneName_ : playSceneName_;
@@ -62,6 +64,7 @@ namespace Tako {
 
         scene_ = std::move(nextScene_);
         currentSceneName_ = std::move(nextSceneName_);
+        ++sceneSerial_;
         scene_->Start(currentSceneName_, nullptr, isPlaying_);
 
         TransitionManager::GetInstance()->Start(
@@ -152,6 +155,7 @@ namespace Tako {
     if (!scene_) {
       return;
     }
+    NetworkManager::GetInstance()->Shutdown();
     if (isPlaying_) {
       // 起動から Play していた（Play 前の中身が無い）ならファイルから作り直す
       moduleReloadScene_    = playSceneName_.empty() ? currentSceneName_ : playSceneName_;
@@ -202,6 +206,10 @@ namespace Tako {
     if (nextScene_) {
       return false;
     }
+    if (!NetworkManager::GetInstance()->CanChangeScene()) {
+      Logger::Log("SceneManager: a client cannot change the scene. The server changes it for everyone\n");
+      return false;
+    }
 
     // 生成に失敗した場合はフェードアウトを始めない（フェードインに切り替わらず暗転したままになるため）
     nextScene_ = CreateScene(sceneName);
@@ -233,6 +241,7 @@ namespace Tako {
     }
     scene_            = std::move(scene);
     currentSceneName_ = sceneName;
+    ++sceneSerial_;
     scene_->Start(currentSceneName_, snapshot, isPlaying_);
   }
 
