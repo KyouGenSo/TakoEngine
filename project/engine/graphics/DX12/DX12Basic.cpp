@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <thread>
 #ifdef TAKO_EDITOR
@@ -620,6 +621,40 @@ namespace Tako {
       IID_PPV_ARGS(&buffer));
     assert(SUCCEEDED(hr));
 
+  }
+
+  Microsoft::WRL::ComPtr<ID3D12Resource> DX12Basic::MakeStaticBuffer(const void* data, size_t sizeInBytes)
+  {
+    ComPtr<ID3D12Resource> staging = MakeBufferResource(sizeInBytes);
+    void*                  mapped  = nullptr;
+    HRESULT                hr      = staging->Map(0, nullptr, &mapped);
+    assert(SUCCEEDED(hr));
+    std::memcpy(mapped, data, sizeInBytes);
+    staging->Unmap(0, nullptr);
+
+    const D3D12_RESOURCE_DESC bufferDesc = staging->GetDesc();
+    D3D12_HEAP_PROPERTIES     heapProperties{};
+    heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
+
+    GpuResource buffer;
+    hr = device_->CreateCommittedResource(
+      &heapProperties,
+      D3D12_HEAP_FLAG_NONE,
+      &bufferDesc,
+      D3D12_RESOURCE_STATE_COMMON,
+      nullptr,
+      IID_PPV_ARGS(&buffer.resource));
+    assert(SUCCEEDED(hr));
+
+    // COMMON のバッファは、コピーで自動的に COPY_DEST になる。実行が終わると COMMON に戻り、次のフレームからはバリアなしで読める
+    context_.GetCommandList()->CopyResource(buffer.Get(), staging.Get());
+    buffer.state = D3D12_RESOURCE_STATE_COPY_DEST;
+    context_.Transition(buffer, D3D12_RESOURCE_STATE_GENERIC_READ);
+
+    // 同じフレームのうちに持ち主が消えても、コピーが終わるまではコピー先も残す
+    ReleaseAfterFrame(std::move(staging));
+    ReleaseAfterFrame(buffer.resource);
+    return buffer.resource;
   }
 
   void DX12Basic::CreateResourceForUAV(GpuResource& uavResource, UINT sizeInBytes)

@@ -102,6 +102,14 @@ namespace Tako {
     void CreateBufferResource(ComPtr<ID3D12Resource>& bufferResource, size_t sizeInBytes);
 
     /// <summary>
+    /// 作った後に中身を変えないバッファ（頂点・インデックスなど）を、GPU 側のメモリに作る。中身のコピーは記録中のコマンドリストに積む
+    /// </summary>
+    /// <param name="data">バッファに入れるデータ（呼び出しの間だけ読む）</param>
+    /// <param name="sizeInBytes">データのサイズ（バイト）</param>
+    /// <returns>生成されたバッファリソース（同じフレームの描画とコンピュートから読める）</returns>
+    ComPtr<ID3D12Resource> MakeStaticBuffer(const void* data, size_t sizeInBytes);
+
+    /// <summary>
     /// UAV リソースの生成（COMMON 状態で作られる）
     /// </summary>
     /// <param name="uavResource">出力先の UAV リソース</param>

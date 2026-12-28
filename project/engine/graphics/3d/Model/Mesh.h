@@ -244,7 +244,6 @@ namespace Tako {
     D3D12_INDEX_BUFFER_VIEW  indexBufferView_;          ///< インデックスバッファビュー
 
     //バッファリソース内のデータを指すポインタ
-    VertexData*                     vertexData_         = nullptr;  ///< 頂点データへのポインタ
     MaterialConstants*              materialData_       = nullptr;  ///< material_ の定数
     Object3d::TransformationMatrix* transformationData_ = nullptr;  ///< 変換行列データへのポインタ
 

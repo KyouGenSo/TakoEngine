@@ -345,10 +345,7 @@ namespace Tako {
   void Mesh::CreateVertexData()
   {
     // 頂点リソースを生成
-    vertexResource_ = dx12_->MakeBufferResource(sizeof(VertexData) * vertices_.size());
-    // 頂点リソースをマップ
-    vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
-    memcpy(vertexData_, vertices_.data(), sizeof(VertexData) * vertices_.size());
+    vertexResource_ = dx12_->MakeStaticBuffer(vertices_.data(), sizeof(VertexData) * vertices_.size());
 
     vertexSrvIndex_ = SrvManager::GetInstance()->Allocate();
     SrvManager::GetInstance()->CreateSRVForStructuredBuffer(vertexSrvIndex_, vertexResource_.Get(), static_cast<UINT>(vertices_.size()), sizeof(VertexData));
@@ -365,19 +362,12 @@ namespace Tako {
   void Mesh::CreateIndexData()
   {
     // インデックスリソースを生成
-    indexResource_ = dx12_->MakeBufferResource(sizeof(uint32_t) * indices_.size());
+    indexResource_ = dx12_->MakeStaticBuffer(indices_.data(), sizeof(uint32_t) * indices_.size());
 
     // インデックスバッファビューを作る
     indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
     indexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(uint32_t) * indices_.size());
     indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
-
-    // インデックスリソースをマップ
-    uint32_t* indexData = nullptr;
-    indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData));
-    memcpy(indexData, indices_.data(), sizeof(uint32_t) * indices_.size());
-
-    indexResource_->Unmap(0, nullptr);
   }
 
   uint32_t Mesh::GetIndexSrvIndex()
@@ -453,16 +443,10 @@ namespace Tako {
       );
     }
 
-    // 2. 影響度バッファのリソースを生成
-    influenceResource_ = dx12->MakeBufferResource(sizeof(VertexInfluence) * vertexInfluences_.size());
+    // 2. 頂点影響度データを入れた影響度バッファを生成
+    influenceResource_ = dx12->MakeStaticBuffer(vertexInfluences_.data(), sizeof(VertexInfluence) * vertexInfluences_.size());
 
-    // 3. 影響度バッファに頂点影響度データをコピー
-    VertexInfluence* mappedInfluences = nullptr;
-    influenceResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedInfluences));
-    std::memcpy(mappedInfluences, vertexInfluences_.data(), sizeof(VertexInfluence) * vertexInfluences_.size());
-    influenceResource_->Unmap(0, nullptr);
-
-    // 4. 影響度バッファの SRV を作成
+    // 3. 影響度バッファの SRV を作成
     influenceSrvIndex_ = srvManager->Allocate();
     srvManager->CreateSRVForStructuredBuffer(
       influenceSrvIndex_,
@@ -471,13 +455,13 @@ namespace Tako {
       sizeof(VertexInfluence)
     );
 
-    // 5. 出力頂点バッファ（UAV）を生成
+    // 4. 出力頂点バッファ（UAV）を生成
     dx12->CreateResourceForUAV(
       uavVertexOutputResource_,
       static_cast<UINT>(vertices_.size() * sizeof(VertexData))
     );
 
-    // 6. UAV の作成
+    // 5. UAV の作成
     uavIndex_ = srvManager->Allocate();
     srvManager->CreateUAV(
       uavIndex_,
@@ -486,7 +470,7 @@ namespace Tako {
       sizeof(VertexData)
     );
 
-    // 6b. 同一リソースに対する SRV (UAV と同時 bind せず、バリアで遷移して使う)
+    // 5b. 同一リソースに対する SRV (UAV と同時 bind せず、バリアで遷移して使う)
     skinnedVertexSrvIndex_ = srvManager->Allocate();
     srvManager->CreateSRVForStructuredBuffer(
       skinnedVertexSrvIndex_,
@@ -495,14 +479,14 @@ namespace Tako {
       sizeof(VertexData)
     );
 
-    // 7. スキニング情報リソースの生成
+    // 6. スキニング情報リソースの生成
     dx12->CreateBufferResource(skinningInfoResource_, sizeof(SkinningInfo));
     skinningInfoResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinningInfoData_));
 
-    // 8. スキニング情報の初期化
+    // 7. スキニング情報の初期化
     skinningInfoData_->numVertices = static_cast<uint32_t>(vertices_.size());
 
-    // 9. スキニング用の頂点バッファビューを設定
+    // 8. スキニング用の頂点バッファビューを設定
     skinnedVertexBufferView_.BufferLocation = uavVertexOutputResource_->GetGPUVirtualAddress();
     skinnedVertexBufferView_.SizeInBytes = static_cast<UINT>(sizeof(VertexData) * vertices_.size());
     skinnedVertexBufferView_.StrideInBytes = sizeof(VertexData);
