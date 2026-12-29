@@ -492,7 +492,7 @@ namespace Tako {
     emitter->SetEmitting(false);
 
     // 解放時刻 = 現在時刻 + 粒子寿命の上限 + マージン。。
-    const float now = FrameTimer::GetInstance()->GetGameTime();
+    const float now = FrameTimer::GetInstance()->GetScaledTime();
     const float maxLifeTime = (std::max)(emitter->GetLifeTimeRange().y, kDefaultParticleMaxLife);
     const float freeAt = now + maxLifeTime + kParticleLifeMargin;
     retiringSlots_.emplace_back(slot, freeAt);
@@ -506,7 +506,7 @@ namespace Tako {
       return;
     }
     // 退役後、最大寿命が経過したスロットを解放する。
-    const float now = FrameTimer::GetInstance()->GetGameTime();
+    const float now = FrameTimer::GetInstance()->GetScaledTime();
     std::erase_if(retiringSlots_, [&](const std::pair<uint32_t, float>& r) {
       if (now < r.second) {
         return false;

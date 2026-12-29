@@ -16,6 +16,7 @@
 - Rigidbody に `GetPosition()` を追加。補間していない物理の位置を、`FixedTick` で使える（Unity の `Rigidbody.position` に当たる）
 - パーティクルの Start Color と End Color の A が効くようにした。今まで A は無視されていたので、A を 1 より小さくしていたパーティクルは、その分薄くなる
 - ポストエフェクトに Shockwave（広がる輪のゆがみ）・SpeedLines（集中線）・ColorAdjust（明るさ・コントラスト・彩度・色の調整）を追加
+- スローモーションの間に外したエミッターのパーティクルが、寿命より前に消えることがあったのを直した
 
 ## [2.2.0] - 2026-12-23
 
