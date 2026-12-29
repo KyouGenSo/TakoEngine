@@ -279,6 +279,12 @@ namespace Tako {
     void SetMousePos(int x, int y);
 
     /// <summary>
+    /// ゲームの画面の上で、Windows のカーソルを出す・隠す（次の Update から反映。既定は出す）
+    /// </summary>
+    /// <param name="visible">false でも、画面の外と、エディタで一時停止している間は出る</param>
+    void SetCursorVisible(bool visible) { isCursorVisible_ = visible; }
+
+    /// <summary>
     /// ゲームパッドの振動を設定
     /// </summary>
     /// <param name="leftMotor">左モーターの強度（0.0 ~ 1.0）</param>
@@ -303,6 +309,13 @@ namespace Tako {
     void SetKeyboardBlocked(bool blocked) { isKeyboardBlocked_ = blocked; }
 
     /// <summary>
+    /// ゲームの画面を、窓の一部に映しているときの場所（エディタの Game Viewport）。GetMousePos がゲームの画面での位置を返すようになる
+    /// </summary>
+    /// <param name="min">左上（クライアント px）</param>
+    /// <param name="size">大きさ（クライアント px）。0 なら、窓の全体に映している</param>
+    void SetGameView(const Vector2& min, const Vector2& size) { gameViewMin_ = min; gameViewSize_ = size; }
+
+    /// <summary>
     /// スティック各軸の入力をこの割合（0〜1）以下なら 0 として扱う
     /// </summary>
     void SetLeftStickDeadZone(float deadZone) { leftStickDeadZone_ = deadZone; }
@@ -317,7 +330,7 @@ namespace Tako {
     /// <summary>
     /// マウスの座標を取得
     /// </summary>
-    /// <returns>スクリーン座標系でのマウス位置</returns>
+    /// <returns>ゲームの画面の左上からの位置（px）。画面の外にあるときは、範囲の外の値になる</returns>
     Vector2 GetMousePos() const;
 
     /// <summary>
@@ -397,7 +410,11 @@ namespace Tako {
     //マウス
     DIMOUSESTATE mouseState_;           ///< マウスの状態
     DIMOUSESTATE prevMouseState_;       ///< 前フレームのマウスの状態
-    POINT        mousePos_       = {};  ///< マウスの座標
+    POINT        mousePos_        = {};  ///< マウスの座標
+    Vector2      gameViewMin_     = {};
+    Vector2      gameViewSize_    = {};  ///< 0 なら、ゲームの画面は窓の全体
+    bool         isCursorVisible_ = true;
+    bool         isCursorShown_   = true;  ///< 今、実際に出ている
 
     //キーボード
     BYTE keys_[256]     = {};  ///< キーボードの入力状態

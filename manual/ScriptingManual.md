@@ -623,7 +623,8 @@ void ScoreCounter::Awake() {
 |---|---|
 | `PushKey(key)`、`TriggerKey(key)`、`ReleaseKey(key)` | キーボード。キーは DirectInput の `DIK_` で指定する（`DIK_SPACE`・`DIK_W` など） |
 | `PushMouse(button)`、`TriggerMouse(button)`、`ReleaseMouse(button)` | マウスのボタン。0 が左、1 が右、2 が中央 |
-| `GetMousePos()` | マウスの位置（スクリーン座標） |
+| `GetMousePos()` | マウスの位置（ゲームの画面の左上からの px。画面の外では範囲の外の値） |
+| `SetCursorVisible(visible)` | ゲームの画面の上で、Windows のカーソルを出す・隠す。`false` でも、画面の外と、エディタで一時停止している間は出る |
 | `PushButton(button)`、`TriggerButton(button)`、`ReleaseButton(button)` | ゲームパッド。ボタンは `Tako::GamepadButton::A` など |
 | `GetLeftStick()`、`GetRightStick()` | スティック。-1 〜 1 の `Vector2`。デッドゾーンの中は 0 |
 | `GetLeftTrigger()`、`GetRightTrigger()` | トリガー。0 〜 1 |

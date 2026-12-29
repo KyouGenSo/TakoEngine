@@ -1,5 +1,6 @@
 #include "Input.h"
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include "Vector2.h"
 #include "FrameTimer.h"
@@ -146,7 +147,7 @@ namespace Tako {
     assert(SUCCEEDED(hr));
 
     // マウスの座標を取得
-    POINT point;
+    POINT point{};  // 画面のロック中などは、取得に失敗して書き込まれない
     GetCursorPos(&point);
     ScreenToClient(winApp_->GetHWnd(), &point);
     mousePos_.x = point.x;
@@ -213,11 +214,23 @@ namespace Tako {
   void Input::UpdateMousePos()
   {
     // マウスの座標を取得
-    POINT point;
+    POINT point{};  // 画面のロック中などは、取得に失敗して書き込まれない
     GetCursorPos(&point);
     ScreenToClient(winApp_->GetHWnd(), &point);
+    if (gameViewSize_.x > 0.0f && gameViewSize_.y > 0.0f) {
+      point.x = std::lround((static_cast<float>(point.x) - gameViewMin_.x) * static_cast<float>(WinApp::clientWidth) / gameViewSize_.x);
+      point.y = std::lround((static_cast<float>(point.y) - gameViewMin_.y) * static_cast<float>(WinApp::clientHeight) / gameViewSize_.y);
+    }
     mousePos_.x = point.x;
     mousePos_.y = point.y;
+
+    const bool isOverGame = point.x >= 0 && point.y >= 0 && point.x < WinApp::clientWidth && point.y < WinApp::clientHeight;
+    const bool isShown    = isCursorVisible_ || !isOverGame || FrameTimer::GetInstance()->IsFrozen();
+    // ShowCursor は呼んだ回数で数えるので、変わったときだけ呼ぶ
+    if (isShown != isCursorShown_) {
+      isCursorShown_ = isShown;
+      ShowCursor(isShown);
+    }
   }
 
   bool Input::PushKey(BYTE keyNum) const

@@ -330,7 +330,11 @@ namespace Tako {
     if (WindowFlag(Window::Inspector)) DrawInspector();
     if (WindowFlag(Window::Console)) DrawConsole();
     if (WindowFlag(Window::Performance)) DrawPerformance();
-    if (WindowFlag(Window::GameViewport)) DrawGameViewport();
+    if (WindowFlag(Window::GameViewport)) {
+      DrawGameViewport();
+    } else {
+      Input::GetInstance()->SetGameView({}, {});
+    }
     assetBrowser_.Draw();
     isPreviewInputCaptured_ |= debugViewport_.Draw();
     engineSettings_.Draw();
@@ -378,6 +382,10 @@ namespace Tako {
     // エディタのパネル操作がゲームに届かないよう、画面外のクリックと入力欄への文字入力・UI Editor の矢印キー移動を止める
     input->SetMouseButtonsBlocked(!IsCursorOverGameView());
     input->SetKeyboardBlocked(ImGui::GetIO().WantTextInput || uiLayoutEditor_.WantsKeyboard());
+    // ゲームが隠したまま Play を終えても、編集では出るようにする
+    if (!SceneManager::GetInstance()->IsPlaying()) {
+      input->SetCursorVisible(true);
+    }
 #endif
   }
 
@@ -1020,6 +1028,7 @@ namespace Tako {
   void DebugUIManager::DrawGameViewport() {
     // 毎フレームリセット（折りたたみ/非表示タブ時は hover 無しのまま）
     isGameViewportHovered_ = false;
+    Input::GetInstance()->SetGameView({}, {});
 
     // Begin が false（折りたたみ等）の場合は中身を描かない。Begin/End は対で必ず呼ぶ
     if (ImGui::Begin(WindowTitle::kGameViewport, &WindowFlag(Window::GameViewport))) {
@@ -1063,6 +1072,9 @@ namespace Tako {
       // UI Editor のギズモがマウスを使う間は、ゲームへクリックを渡さない
       const bool isGizmoCapturing = uiLayoutEditor_.DrawViewportOverlay(imageMin, imageMax);
       isGameViewportHovered_ = isImageHovered && !isGizmoCapturing;
+
+      const ImVec2 windowMin = ImGui::GetMainViewport()->Pos;
+      Input::GetInstance()->SetGameView({ imageMin.x - windowMin.x, imageMin.y - windowMin.y }, { imageSize.x, imageSize.y });
     }
 
     ImGui::End();
