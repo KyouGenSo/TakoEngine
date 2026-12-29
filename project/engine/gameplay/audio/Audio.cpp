@@ -34,6 +34,14 @@ namespace Tako {
 
   void Audio::Finalize()
   {
+    // XAudio2 のスレッドは、鳴っている間サウンドデータを読み続ける。DestroyVoice で読み終わりを待ってから、データを解放する
+    for (auto& voiceData : voiceDatas_) {
+      if (voiceData.second != nullptr) {
+        voiceData.second->DestroyVoice();
+        voiceData.second = nullptr;
+      }
+    }
+
     // マスターボイスの解放
     if (masterVoice_ != nullptr) {
       masterVoice_->DestroyVoice();
@@ -43,14 +51,6 @@ namespace Tako {
     // サウンドデータの解放
     for (auto& soundData : soundDatas_) {
       SoundUnload(&soundData);
-    }
-
-    // voiceDatas_の解放
-    for (auto& voiceData : voiceDatas_) {
-      if (voiceData.second != nullptr) {
-        voiceData.second->DestroyVoice();
-        voiceData.second = nullptr;
-      }
     }
 
     // インスタンスの解放
