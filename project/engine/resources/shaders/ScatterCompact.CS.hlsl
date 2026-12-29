@@ -3,7 +3,7 @@
 //   1M プール内に散在する生存パーティクルの index を、所属エミッターごとの
 //   連続領域 [base_e, base_e + count_e) に詰め直して drawIndexList を構築する。
 //   描画 VS は per-instance VBV 経由でこの index を引く。
-//   生存条件は IntegrateAll.CS のカウント条件 (lifeRatio < 1 で alpha > 0) と一致。
+//   生存条件は IntegrateAll.CS のカウント条件 (IsParticleAlive) と一致。
 // ============================================================================
 #include "Particle.hlsli" // Particle, kMaxParticles, kMaxEmitters
 
@@ -22,7 +22,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
     }
 
     // 生存していないパーティクルはスキップ
-    if (!(gParticles[i].startColor.a > 0.0f && gParticles[i].endColor.a > 0.0f))
+    if (!IsParticleAlive(gParticles[i].currentTime, gParticles[i].lifeTime))
     {
         return;
     }

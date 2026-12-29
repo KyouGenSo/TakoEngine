@@ -78,6 +78,10 @@ VertexShaderOutput main(VertexShaderInput input, uint vertexId : SV_VertexID)
 
     float lifeRatio = particle.currentTime / particle.lifeTime;
     output.color = lerp(particle.startColor, particle.endColor, lifeRatio);
+    if (particle.flags & PFLAG_ALPHA_FADE)
+    {
+        output.color.a *= saturate(1.0f - lifeRatio);
+    }
 
     return output;
 }

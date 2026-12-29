@@ -492,14 +492,13 @@ void main(uint3 DTid : SV_DispatchThreadID)
                 gParticles[particleID].lifeTime = 1.0f + generator.Generate1d() * 0.5f; // 1.0〜1.5秒
             }
 
+            // 0 のままだと生まれた時点で死んだ扱いになり、フリーリストに戻らない
+            gParticles[particleID].lifeTime = max(gParticles[particleID].lifeTime, 0.0001f);
             gParticles[particleID].currentTime = 0.0f;
 
             // 色設定---------------------------------------------------------------------------------
-            gParticles[particleID].startColor.rgb = gEmitters[emitterIndex].startColorTint.rgb;
-            gParticles[particleID].startColor.a = 1.0f;
-
-            gParticles[particleID].endColor.rgb = gEmitters[emitterIndex].endColorTint.rgb;
-            gParticles[particleID].endColor.a = 1.0f;
+            gParticles[particleID].startColor = gEmitters[emitterIndex].startColorTint;
+            gParticles[particleID].endColor = gEmitters[emitterIndex].endColorTint;
 
         }
         else

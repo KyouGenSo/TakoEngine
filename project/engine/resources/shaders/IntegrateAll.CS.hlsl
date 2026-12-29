@@ -30,8 +30,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
         return;
     }
 
-    // アルファ値が 0 より大きいアクティブなパーティクルのみ更新
-    if (!(gParticles[particleIndex].startColor.a > 0.0f && gParticles[particleIndex].endColor.a > 0.0f))
+    if (!IsParticleAlive(gParticles[particleIndex].currentTime, gParticles[particleIndex].lifeTime))
     {
         return;
     }
@@ -154,22 +153,8 @@ void main(uint3 DTid : SV_DispatchThreadID)
     // --- 寿命管理 ---
     gParticles[particleIndex].currentTime += dt;
 
-    // 寿命進行率 (0.0 → 1.0)。
-    float lifeRatio = gParticles[particleIndex].currentTime / max(gParticles[particleIndex].lifeTime, 0.0001f);
-
-    // alpha フェード (PFLAG_ALPHA_FADE が立っているときのみ)
-    // 立っていない場合は寿命中ずっと不透明 (alpha = 1)、寿命終端で一気に 0
-    float alpha = (gParticles[particleIndex].flags & PFLAG_ALPHA_FADE)
-        ? saturate(1.0f - lifeRatio)
-        : 1.0f;
-    gParticles[particleIndex].startColor.a = alpha;
-    gParticles[particleIndex].endColor.a = alpha;
-
-    // 寿命終了判定は lifeRatio ベース
-    if (lifeRatio >= 1.0f)
+    if (!IsParticleAlive(gParticles[particleIndex].currentTime, gParticles[particleIndex].lifeTime))
     {
-        gParticles[particleIndex].startColor.a = 0.0f;
-        gParticles[particleIndex].endColor.a = 0.0f;
         gParticles[particleIndex].scale = float3(0.0f, 0.0f, 0.0f);
 
         // フリーリストに追加
@@ -190,7 +175,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
     else
     {
         // この粒子は今フレーム生存 → 所属エミッターの描画カウントを加算する。
-        // ScatterCompact が詰め直す生存条件 (alpha > 0) と完全に一致するため、
+        // ScatterCompact が詰め直す生存条件 (IsParticleAlive) と完全に一致するため、
         // 各エミッターの instanceCount と drawIndexList の要素数は常に一致する。
         uint eid = gParticles[particleIndex].emitterId;
         if (eid < kMaxEmitters)

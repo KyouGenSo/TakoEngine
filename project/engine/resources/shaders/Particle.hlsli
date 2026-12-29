@@ -76,6 +76,12 @@ struct Particle
     float3 angularVelocity;     // 角速度（オイラー角速度、ラジアン/秒）
 };
 
+// 粒子が生きているか。数える側（IntegrateAll）と詰め直す側（ScatterCompact）で、必ず同じ条件を使う
+bool IsParticleAlive(float currentTime, float lifeTime)
+{
+    return currentTime < lifeTime;
+}
+
 // エミッター共通構造体
 struct Emitter
 {
