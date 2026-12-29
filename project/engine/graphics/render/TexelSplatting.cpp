@@ -193,6 +193,12 @@ namespace Tako {
       drawArgumentsUav_ = srvManager->Allocate();
       dx12_->CreateResourceForUAV(drawArguments_, sizeof(D3D12_DRAW_ARGUMENTS));
       srvManager->CreateUAV(drawArgumentsUav_, drawArguments_.Get(), sizeof(D3D12_DRAW_ARGUMENTS) / sizeof(uint32_t), sizeof(uint32_t));
+
+      // 半透明の物が出たとき・カメラが動いたときに初めて使うシェーダー。その瞬間にコンパイルすると画面が止まるので、ここで済ませる
+      ShaderLibrary& library = dx12_->GetShaderLibrary();
+      library.Get(L"TexelSplatDepth.PS.hlsl", ShaderStage::Pixel);
+      library.Get(L"PixelUpscale.PS.hlsl", ShaderStage::Pixel);
+      library.Get(ShaderKey{ .file = L"TexelSplat.PS.hlsl", .stage = ShaderStage::Pixel, .defines = { L"FADE" } });
     }
 
     // 前のフレームの GPU の処理は終わっているので、古い物はその場で消してよい
