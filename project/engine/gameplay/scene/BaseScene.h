@@ -55,6 +55,11 @@ namespace Tako {
     void DrawFrame();
 
     /// <summary>
+    /// 一番 priority の高い CameraComponent を、Renderer のカメラへ写す。このフレームの Actor の更新が全部済んでから呼ぶ
+    /// </summary>
+    void ApplyCamera() const;
+
+    /// <summary>
     /// 全 Actor の EndPlay と破棄
     /// </summary>
     void Shutdown();

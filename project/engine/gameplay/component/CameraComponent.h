@@ -7,19 +7,27 @@
 namespace Tako {
 
   /// <summary>
-  /// Actor の位置と向きから見るカメラ（UE の UCameraComponent）。シーンの中で priority が一番高いものが、Edit 中も Play 中も毎フレーム Renderer のカメラへ写す
+  /// Actor の位置と向きから見るカメラ（UE の UCameraComponent）。シーンの中で priority が一番高いものを、Edit 中も Play 中も毎フレーム BaseScene::ApplyCamera が Renderer のカメラへ写す
   /// </summary>
   TCLASS(DisplayName = "Camera")
   class TAKO_API CameraComponent : public Component {
     GENERATED_BODY()
 
   public: //メンバー関数
-    void Draw() override;
+    /// <summary>
+    /// 今の位置・向き・画角を camera に写す
+    /// </summary>
+    void ApplyTo(Camera& camera) const;
 
     //=====================================
     //Setter
     //=====================================
     void SetFovY(float fovY) { fovY_ = fovY; }
+
+    //=====================================
+    //Getter
+    //=====================================
+    int32_t GetPriority() const { return priority_; }
 
   private: //メンバー変数
     TPROPERTY(Edit, Angle, DisplayName = "Field Of View", Tooltip = "縦の視野角", ClampMin = 1, ClampMax = 179)

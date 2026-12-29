@@ -1,6 +1,7 @@
 #include "BaseScene.h"
 #include "Actor.h"
 #include "Camera.h"
+#include "CameraComponent.h"
 #include "DX12Basic.h"
 #include "EmitterManager.h"
 #include "ForceFieldManager.h"
@@ -233,6 +234,29 @@ namespace Tako {
     // 一時エミッターの寿命は、ポーズに入ったフレームから止める
     if (!isPaused_) {
       emitterManager_->Update();
+    }
+  }
+
+  void BaseScene::ApplyCamera() const
+  {
+    const CameraComponent* view = nullptr;
+    for (const std::unique_ptr<Actor>& actor : actors_) {
+      if (!actor->IsActiveInHierarchy()) {
+        continue;
+      }
+      for (const std::unique_ptr<Component>& component : actor->GetComponents()) {
+        if (!component->IsA<CameraComponent>()) {
+          continue;
+        }
+        const auto* camera = static_cast<const CameraComponent*>(component.get());
+        if (!view || camera->GetPriority() >= view->GetPriority()) {
+          view = camera;
+        }
+      }
+    }
+    // ポインタは影・線・デカール・パーティクルも同じものを持っているので、差し替えずに値を写す
+    if (view) {
+      view->ApplyTo(**Renderer::GetInstance()->GetCamera());
     }
   }
 

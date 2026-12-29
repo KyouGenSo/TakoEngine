@@ -51,6 +51,11 @@ namespace Tako {
     void Draw();
 
     /// <summary>
+    /// 今のシーンの CameraComponent を、Renderer のカメラへ写す
+    /// </summary>
+    void ApplyCamera() const;
+
+    /// <summary>
     /// 終了処理
     /// </summary>
     void Finalize();

@@ -88,6 +88,13 @@ namespace Tako {
     }
   }
 
+  void SceneManager::ApplyCamera() const
+  {
+    if (scene_) {
+      scene_->ApplyCamera();
+    }
+  }
+
   void SceneManager::Finalize()
   {
     if (scene_) {

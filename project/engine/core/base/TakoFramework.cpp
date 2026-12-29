@@ -338,6 +338,9 @@ namespace Tako {
     profiler.EndScope(editorScope);
 #endif
 
+    // 行列を作る前に写す。後にすると、カメラの動きが 1 フレーム遅れて見える
+    SceneManager::GetInstance()->ApplyCamera();
+
     LineRenderer::GetInstance()->Update();
 
     Renderer::GetInstance()->Update();
