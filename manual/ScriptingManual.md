@@ -1454,6 +1454,16 @@ Actor をオフにすると止まり、オンに戻すと（Play On Start なら
 |---|---|
 | `AddEffect(name, param, maskId = 0)`、`AddEffect(name, maskId = 0)` | エフェクトを足し、番号を返す（`"Bloom"` と `Tako::BloomParam` など。値の構造体は `PostEffectStruct.h`。`param` を省くと、既定の値）。`maskId` を渡すと、同じ Mask ID の物（`Object3d` と `UILayout` の `SetMaskId`）だけに掛ける。無い名前なら 0 |
 | `RemoveEffect(id)` | `AddEffect` が返した番号のエフェクトを外す |
+| `SetEffectValue(id, valueName, value)` | 下の表のエフェクトや、自作のポストエフェクトの値を 1 つ変える。位置と色は `Tako::Vector4` で渡す（使わない成分は 0 でよい）。毎フレーム呼んでよい |
+| `ApplyTemporaryEffect(name, duration, param)` | `duration` 秒だけ掛ける。だんだん弱くなり、自動で外れる |
+
+次の 3 つは、値の構造体が無いエフェクトです。`AddEffect(name)` で足し、値は `SetEffectValue` で変えます。
+
+| 名前 | 見た目 | おもな値（既定） |
+|---|---|---|
+| `Shockwave` | 輪の形に、画面をゆがませる | `center`（画面の 0〜1。0.5, 0.5）、`radius`（0.3）、`width`（0.12）、`strength`（ゆがみ。0.04）、`glow`（輪の光。0.15）、`glowColor` |
+| `SpeedLines` | 画面の端から `center` へ向かう集中線 | `center`、`amount`（濃さ。0.8）、`density`（線の細かさ。90）、`innerRadius`（線の無い所の大きさ。0.45）、`fps`（線が変わる速さ。18）、`color` |
+| `ColorAdjust` | 画面全体の色の調整 | `exposure`（1 で 2 倍の明るさ。0）、`contrast`（1）、`saturation`（1）、`tintColor`（掛ける色。白） |
 
 足したエフェクトは、シーンが始まるとき（シーンの切り替え・Play と Stop）と、Post Process がプロファイルを読むときに消えます。
 

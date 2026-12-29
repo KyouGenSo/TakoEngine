@@ -1,0 +1,22 @@
+{
+    "Name": "Shockwave",
+    "PostEffect": {
+        "PS": "Shockwave.PS.hlsl",
+        "Fade": ["strength", "glow"]
+    },
+    "Properties": {
+        "center": [0, 1],
+        "radius": [0, 2],
+        "width": [0.01, 0.5],
+        "strength": [0, 0.2],
+        "glow": [0, 2]
+    },
+    "Defaults": {
+        "center": [0.5, 0.5],
+        "radius": 0.3,
+        "width": 0.12,
+        "strength": 0.04,
+        "glow": 0.15,
+        "glowColor": [1, 1, 1]
+    }
+}

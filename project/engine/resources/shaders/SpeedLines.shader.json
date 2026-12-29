@@ -1,0 +1,22 @@
+{
+    "Name": "SpeedLines",
+    "PostEffect": {
+        "PS": "SpeedLines.PS.hlsl",
+        "Fade": ["amount"]
+    },
+    "Properties": {
+        "center": [0, 1],
+        "amount": [0, 1],
+        "density": [10, 300],
+        "innerRadius": [0, 1.5],
+        "fps": [1, 60]
+    },
+    "Defaults": {
+        "center": [0.5, 0.5],
+        "amount": 0.8,
+        "density": 90,
+        "innerRadius": 0.45,
+        "fps": 18,
+        "color": [1, 1, 1]
+    }
+}

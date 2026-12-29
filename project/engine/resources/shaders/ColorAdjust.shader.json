@@ -1,0 +1,17 @@
+{
+    "Name": "ColorAdjust",
+    "PostEffect": {
+        "PS": "ColorAdjust.PS.hlsl"
+    },
+    "Properties": {
+        "exposure": [-4, 4],
+        "contrast": [0, 2],
+        "saturation": [0, 2]
+    },
+    "Defaults": {
+        "tintColor": [1, 1, 1],
+        "exposure": 0,
+        "contrast": 1,
+        "saturation": 1
+    }
+}
