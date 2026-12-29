@@ -65,12 +65,11 @@ namespace Tako {
         scene_ = std::move(nextScene_);
         currentSceneName_ = std::move(nextSceneName_);
         ++sceneSerial_;
-        scene_->Start(currentSceneName_, nullptr, isPlaying_);
 
+        // Start の中の BeginPlay が次の ChangeScene を頼むと、フェードアウトが始まる。上書きしないように、フェードインを先に始める
         TransitionManager::GetInstance()->Start(
           ITransitionEffect::FADE_IN, transitionTime_);
-
-        nextScene_ = nullptr;
+        scene_->Start(currentSceneName_, nullptr, isPlaying_);
       }
     }
 
