@@ -83,6 +83,7 @@ namespace Tako::ProjectMigration {
     }
 
     // 保存の形を変えたら、Project::kFormatVersion を 1 つ上げて、古い形から直す手順をここへ足す（番号の小さい順）。
+    // ひな形（templates/Default）の保存ファイルも新しい形に直し、.takoproject の formatVersion を上げる。
     const std::vector<Step> kSteps = {
       { 2, "Scenes / Prefabs: mark the existing colliders as triggers", MigrateCollidersToTriggers },
     };

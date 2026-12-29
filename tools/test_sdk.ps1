@@ -26,6 +26,11 @@ if ($LASTEXITCODE -ne 0) { throw "zip を開けませんでした" }
 $create = Start-Process -FilePath "$sdk\bin\Debug\TakoEditor.exe" -ArgumentList "--new", "`"$WorkDir`"", "SmokeGame" -PassThru -Wait
 if ($create.ExitCode -ne 0) { throw "プロジェクトを作れませんでした (exit code: $($create.ExitCode))" }
 
+# ひな形の保存形式が古いと、作ったばかりのプロジェクトを開いたときに、変換の確認が出る
+$projectFormat = (Get-Content "$WorkDir\SmokeGame\SmokeGame.takoproject" -Raw | ConvertFrom-Json).formatVersion
+$engineFormat  = [regex]::Match((Get-Content "$sdk\project\engine\editor\Project.h" -Raw), 'kFormatVersion = (\d+);').Groups[1].Value
+if ("$projectFormat" -ne $engineFormat) { throw "ひな形の formatVersion ($projectFormat) が、エンジンの kFormatVersion ($engineFormat) と違います" }
+
 $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -prerelease -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
 if (-not $msbuild) { throw "MSBuild が見つかりません" }
 $project = Join-Path $WorkDir "SmokeGame"
