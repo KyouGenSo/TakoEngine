@@ -564,7 +564,7 @@ namespace Tako {
     std::vector<ClientInfo> infos;
     for (const Impl::Connection& connection : impl_->connections) {
       if (connection.isAccepted) {
-        infos.push_back({ connection.id, connection.roundTripMs, impl_->IsServer() ? impl_->IsReady(connection) : impl_->isSceneReady });
+        infos.push_back({ connection.id, connection.roundTripMs, impl_->IsServer() ? impl_->IsReady(connection) : impl_->isSceneReady, static_cast<float>(connection.silentTime) });
       }
     }
     return infos;

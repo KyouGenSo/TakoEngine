@@ -54,6 +54,7 @@ namespace Tako {
       ClientId id            = kServerClientId;
       float    roundTripMs   = 0.0f;   ///< 送ってから返ってくるまでの時間（ミリ秒）
       bool     isSceneLoaded = false;  ///< サーバーと同じシーンを読み終えている
+      float    silentSeconds = 0.0f;   ///< 最後に何か届いてからの秒数。相手の通信が止まると増えていく
     };
 
     /// <summary>
