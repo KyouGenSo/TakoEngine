@@ -177,6 +177,11 @@ namespace Tako {
     PostEditChange();
   }
 
+  Vector3 RigidbodyComponent::GetPosition() const
+  {
+    return PhysicsWorld::GetInstance()->GetPosition(body_).value_or(GetOwner()->GetWorldPosition());
+  }
+
   Vector3 RigidbodyComponent::GetLinearVelocity() const
   {
     return PhysicsWorld::GetInstance()->GetLinearVelocity(body_);

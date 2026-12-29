@@ -13,6 +13,7 @@
 - モデルの描画と影を軽くした。三角形の多いシーンほど、GPU の時間が短くなる
 - `Input::GetMousePos` が、エディタの Game Viewport の中でも、ゲームの画面の左上からの位置を返すようにした
 - `Input::SetCursorVisible` を追加。`false` にすると、ゲームの画面の上で Windows のカーソルを隠す（自作のカーソルを出すときに使う）
+- Rigidbody に `GetPosition()` を追加。補間していない物理の位置を、`FixedTick` で使える（Unity の `Rigidbody.position` に当たる）
 
 ## [2.2.0] - 2026-12-23
 

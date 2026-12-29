@@ -114,6 +114,11 @@ namespace Tako {
 
     uint32_t GetLockedAxes() const { return lockedAxes_; }
 
+    /// <summary>
+    /// 物理の位置（ワールド）。Dynamic の Actor の Transform は描画のために補間した値なので、FixedTick で位置を調べるときはこちらを使う
+    /// </summary>
+    Vector3 GetPosition() const;
+
     Vector3 GetLinearVelocity() const;
 
     Vector3 GetAngularVelocity() const;

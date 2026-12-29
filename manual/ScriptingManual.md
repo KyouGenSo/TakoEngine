@@ -1305,6 +1305,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET
 | `AddImpulse(impulse)` | 速度をその場で変える（ジャンプ、弾が当たった衝撃） |
 | `AddForceAtPosition(force, position)`、`AddImpulseAtPosition(impulse, position)` | 掛ける位置（ワールド）を決める版。重心から外れた位置に掛けると、回す力にもなる |
 | `SetLinearVelocity(velocity)`、`GetLinearVelocity()` | 速度 |
+| `GetPosition()` | 物理の位置（ワールド）。Actor の Transform は描画のために補間した値で、最大 1 ステップ遅れる。`FixedTick` で目標まで動かす速度を決めるときなどに使う |
 | `SetAngularVelocity(velocity)`、`GetAngularVelocity()` | 回転の速度（向きが軸、長さがラジアン / 秒） |
 | `SetBodyType(type)`、`GetBodyType()` | `Tako::RigidbodyComponent::BodyType::Dynamic` か `Kinematic` |
 | `SetLockedAxes(axes)`、`GetLockedAxes()` | 動きを止める軸（`Tako::PhysicsWorld::kLockPositionX` 〜 `kLockRotationZ` のビット） |

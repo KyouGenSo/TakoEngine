@@ -2223,6 +2223,11 @@ namespace Tako {
     return ToEngine(impl_->system.GetGravity());
   }
 
+  std::optional<Vector3> PhysicsWorld::GetPosition(BodyHandle body) const
+  {
+    return impl_->FindMovable(body).IsInvalid() ? std::nullopt : std::optional(impl_->bodies.at(body).currentPosition);
+  }
+
   Vector3 PhysicsWorld::GetLinearVelocity(BodyHandle body) const
   {
     const JPH::BodyID id = impl_->FindMovable(body);

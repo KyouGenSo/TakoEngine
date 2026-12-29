@@ -674,6 +674,9 @@ namespace Tako {
       RunFrames(scene, 1);
       assert(pushedBody->GetAngularVelocity().z > 1.0f);
 
+      // Actor の Transform は補間した値で、上がっている間は物理の位置より下にある
+      assert(flickedBody->GetPosition().y > flicked.actor->GetTransform().translate.y);
+
       // 寝かせた球は、宙で止まったまま動かない。起こすと落ちる
       assert(!sleeperBody->IsSleeping());
       sleeperBody->Sleep();

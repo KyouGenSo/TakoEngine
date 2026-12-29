@@ -544,6 +544,11 @@ namespace Tako {
     Vector3 GetGravity() const;
 
     /// <summary>
+    /// 最後のステップが終わったときの Actor の位置（Actor の Transform は、描画のために補間した値）。Dynamic 以外と、世界から出してあるボディは nullopt
+    /// </summary>
+    std::optional<Vector3> GetPosition(BodyHandle body) const;
+
+    /// <summary>
     /// Dynamic 以外と、世界から出してあるボディは 0
     /// </summary>
     Vector3 GetLinearVelocity(BodyHandle body) const;
